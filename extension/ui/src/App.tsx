@@ -15,6 +15,7 @@ import { SummaryStrip } from "./features/decisions/SummaryStrip";
 import { DossierInspector } from "./features/dossiers/DossierInspector";
 import { EnforcementControl } from "./features/connection/EnforcementControl";
 import { ApprovalsPanel } from "./features/decisions/ApprovalsPanel";
+import { ShadowReadiness } from "./features/decisions/ShadowReadiness";
 import { DemoPolicyPack } from "./features/demo/DemoPolicyPack";
 import { FirstRunGuide } from "./features/onboarding/FirstRunGuide";
 import type { ReportMode } from "./protocol/VerdictLabels";
@@ -25,6 +26,7 @@ import {
   type DecisionsPayload,
   type UpdateInfo,
   type PendingApproval,
+  type ShadowReportPayload,
   type WorkspaceState,
 } from "./services/BackendClient";
 import { interpretAutoConnect, type AutoConnectOutcome } from "./services/AutoConnect";
@@ -53,6 +55,8 @@ export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
   const [approvals, setApprovals] = useState<PendingApproval[] | null>(null);
   const [approvalsError, setApprovalsError] = useState<string | null>(null);
+  const [shadowReport, setShadowReport] = useState<ShadowReportPayload | null>(null);
+  const [shadowReportError, setShadowReportError] = useState<string | null>(null);
   const [dismissedUpdate, setDismissedUpdate] = useState<string | null>(() => readDismissedVersion());
   const [autoConnectOutcome, setAutoConnectOutcome] = useState<AutoConnectOutcome | null>(null);
   const pollRef = useRef<number | null>(null);
@@ -155,6 +159,28 @@ export function App() {
         );
       });
   }, [status?.connected, backend, decisions]);
+
+  // The shadow report changes only when shadow traffic does, so it is read
+  // when the shadow count moves rather than on every poll.
+  const shadowCount =
+    status?.connected && mode === "SHADOW" ? decisions?.response.summary.total_evaluations : undefined;
+  useEffect(() => {
+    if (shadowCount === undefined || shadowCount === 0) {
+      setShadowReport(null);
+      setShadowReportError(null);
+      return;
+    }
+    backend
+      .shadowReport()
+      .then((report) => {
+        setShadowReport(report);
+        setShadowReportError(null);
+      })
+      .catch((raw) => {
+        setShadowReport(null);
+        setShadowReportError(errorWords(raw));
+      });
+  }, [backend, shadowCount]);
 
   // Follow the workspace's enforcement state into the report-mode selector
   // only when that state actually flips (or first loads). Keying on the
@@ -327,7 +353,12 @@ export function App() {
             approvals={approvals}
             error={approvalsError}
             onInspect={setInspectedDossierId}
+            onOpenExternal={(url) => backend.openExternal(url)}
           />
+        )}
+
+        {connected && mode === "SHADOW" && (
+          <ShadowReadiness report={shadowReport} error={shadowReportError} />
         )}
 
         {firstRun && policyPack}

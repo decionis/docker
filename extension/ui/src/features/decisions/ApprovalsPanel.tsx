@@ -10,7 +10,7 @@ import { useState } from "react";
 
 import type { PendingApproval } from "../../services/BackendClient";
 import { OutcomeChip } from "../../protocol/OutcomeChip";
-import { POLICY_PACK_CHANNEL, splitApprovals } from "./ApprovalGroups";
+import { POLICY_PACK_CHANNEL, approvalKey, deadlineWords, splitApprovals } from "./ApprovalGroups";
 
 /** An override's status in words; an unknown status is shown as returned. */
 function overrideWords(status: string): string {
@@ -50,6 +50,7 @@ export function ApprovalsPanel(props: {
   approvals: PendingApproval[] | null;
   error: string | null;
   onInspect: (dossierId: string) => void;
+  onOpenExternal: (url: string) => void;
 }) {
   const [showPractice, setShowPractice] = useState(false);
 
@@ -74,13 +75,19 @@ export function ApprovalsPanel(props: {
           <Chip size="small" label={real.length} color="warning" aria-label={`${real.length} waiting`} />
         )}
       </Stack>
+      {real.length > 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          Earliest deadline first. The people your workspace names decide these in Decionis; this
+          extension shows them and cannot approve anything.
+        </Typography>
+      )}
 
       {real.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
           Nothing is waiting on a person right now.
         </Typography>
       ) : (
-        <ApprovalList approvals={real} onInspect={props.onInspect} />
+        <ApprovalList approvals={real} onInspect={props.onInspect} onOpenExternal={props.onOpenExternal} />
       )}
 
       {practice.length > 0 && (
@@ -101,7 +108,11 @@ export function ApprovalsPanel(props: {
           </Stack>
           <Collapse in={showPractice} unmountOnExit>
             <Box sx={{ mt: 1, opacity: 0.8 }}>
-              <ApprovalList approvals={practice} onInspect={props.onInspect} />
+              <ApprovalList
+                approvals={practice}
+                onInspect={props.onInspect}
+                onOpenExternal={props.onOpenExternal}
+              />
             </Box>
           </Collapse>
         </Box>
@@ -113,38 +124,74 @@ export function ApprovalsPanel(props: {
 function ApprovalList(props: {
   approvals: PendingApproval[];
   onInspect: (dossierId: string) => void;
+  onOpenExternal: (url: string) => void;
 }) {
   return (
-    <Stack spacing={1.25}>
-      {props.approvals.map((approval) => (
-        <Box key={approval.evaluation_id}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <OutcomeChip outcome={approval.outcome} mode={approval.mode} />
-            <Typography variant="body2">{approval.decision_type || "—"}</Typography>
-            {approval.override_status && (
-              <Chip size="small" variant="outlined" label={overrideWords(approval.override_status)} />
+    <Stack spacing={1.75}>
+      {props.approvals.map((approval) => {
+        const due = deadlineWords(approval);
+        const title = approval.headline || approval.decision_type || "—";
+        return (
+          <Box key={approvalKey(approval)}>
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+              {approval.outcome ? (
+                <OutcomeChip outcome={approval.outcome} mode={approval.mode} />
+              ) : (
+                <Chip size="small" variant="outlined" color="warning" label="Waits for a person" />
+              )}
+              <Typography variant="body2" sx={{ minWidth: 0 }}>
+                {title}
+              </Typography>
+              {approval.override_status && (
+                <Chip size="small" variant="outlined" label={overrideWords(approval.override_status)} />
+              )}
+              {due && (
+                <Chip
+                  size="small"
+                  variant={due.overdue ? "filled" : "outlined"}
+                  color={due.overdue ? "error" : "default"}
+                  label={due.text}
+                />
+              )}
+              <Box sx={{ flex: 1 }} />
+              {approval.dossier_id && (
+                <Button size="small" onClick={() => inspectApprovalDossier(approval, props.onInspect)}>
+                  Open record
+                </Button>
+              )}
+              {approval.open_url && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => props.onOpenExternal(approval.open_url as string)}
+                  aria-label={`Decide ${title} in Decionis`}
+                >
+                  Decide in Decionis
+                </Button>
+              )}
+            </Stack>
+            {approval.reason && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {approval.reason}
+              </Typography>
             )}
-            <Box sx={{ flex: 1 }} />
-            {approval.dossier_id && (
-              <Button size="small" onClick={() => inspectApprovalDossier(approval, props.onInspect)}>
-                Open record
-              </Button>
-            )}
-          </Stack>
-          <Typography variant="caption" color="text.secondary">
-            {[
-              approval.channel && approval.channel !== POLICY_PACK_CHANNEL
-                ? `from ${approval.channel}`
-                : null,
-              approval.amount ? `amount ${approval.amount}` : null,
-              approval.policy_version ? `policy ${approval.policy_version}` : null,
-              readableTime(approval.created_at),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Typography>
-        </Box>
-      ))}
+            <Typography variant="caption" color="text.secondary">
+              {[
+                approval.headline && approval.decision_type ? approval.decision_type : null,
+                approval.channel && approval.channel !== POLICY_PACK_CHANNEL
+                  ? `from ${approval.channel}`
+                  : null,
+                // A card's headline already states the money.
+                approval.amount && !approval.headline ? `amount ${approval.amount}` : null,
+                approval.policy_version ? `policy ${approval.policy_version}` : null,
+                readableTime(approval.created_at),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Typography>
+          </Box>
+        );
+      })}
     </Stack>
   );
 }

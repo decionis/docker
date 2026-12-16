@@ -146,6 +146,37 @@ export interface PendingApproval {
   dossier_id: string | null;
   created_at: string;
   override_status: string | null;
+  /** From the cases API (absent on the legacy route): the case and its card. */
+  case_id?: string;
+  headline?: string;
+  reason?: string;
+  deadline?: string | null;
+  overdue?: boolean;
+  /** Where a person decides it, in Decionis; https only. */
+  open_url?: string;
+}
+
+/** One action path's shadow traffic and Decionis's recommendation for it. */
+export interface ShadowPath {
+  path_key: string;
+  workflow_key: string | null;
+  decision_type: string;
+  total: number;
+  would_allow: number;
+  would_block: number;
+  would_escalate: number;
+  review_required: number;
+  non_allow_rate: number;
+  last_seen_at: string;
+  /** CANDIDATE_FOR_ENFORCEMENT, REVIEW_POLICY_BOUNDARY or COLLECT_MORE_TRAFFIC. */
+  recommendation: string;
+}
+
+export interface ShadowReportPayload {
+  window_days: number;
+  since: string;
+  shadow_evaluations: number;
+  paths: ShadowPath[];
 }
 
 export interface ApprovalsPayload {
@@ -329,6 +360,11 @@ export class BackendClient {
   /** Entries awaiting a person's review. */
   approvals(): Promise<ApprovalsPayload> {
     return this.transport.request("GET", "/api/approvals") as Promise<ApprovalsPayload>;
+  }
+
+  /** What enforcement would change on shadow traffic, path by path. */
+  shadowReport(): Promise<ShadowReportPayload> {
+    return this.transport.request("GET", "/api/shadow-report") as Promise<ShadowReportPayload>;
   }
 
   /** The daemon's fixed, non-executing policy-check proposals. */
