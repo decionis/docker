@@ -19,6 +19,9 @@ type ActionDescriptor struct {
 	RiskScore    *float64       `json:"risk_score,omitempty"`
 	Channel      string         `json:"channel,omitempty"`
 	Context      map[string]any `json:"context,omitempty"`
+	// Mode asks for an evaluation mode. Empty leaves the choice to the
+	// control plane, which applies the workspace's own setting.
+	Mode string `json:"mode,omitempty"`
 }
 
 // Verdict is the control plane's answer, rendered exactly as returned. The
@@ -67,6 +70,9 @@ func (c *Client) EvaluateDecision(
 	}
 	if action.Context != nil {
 		payload["context"] = action.Context
+	}
+	if action.Mode != "" {
+		payload["mode"] = action.Mode
 	}
 
 	encoded, err := json.Marshal(payload)

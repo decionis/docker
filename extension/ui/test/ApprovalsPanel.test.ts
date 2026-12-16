@@ -44,7 +44,7 @@ describe("approval dossier investigation", () => {
         onInspect,
       }),
     );
-    expect(html).not.toContain("Inspect dossier");
+    expect(html).not.toContain("Open record");
     expect(html).not.toContain("Approve");
     expect(html).not.toContain("Reject");
   });
@@ -57,6 +57,6 @@ describe("approval dossier investigation", () => {
         onInspect: vi.fn(),
       }),
     );
-    expect(html.match(/Inspect dossier/g)).toHaveLength(1);
+    expect(html.match(/Open record/g)).toHaveLength(1);
   });
 });
