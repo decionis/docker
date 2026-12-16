@@ -9,7 +9,24 @@ import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
 import type { PendingApproval } from "../../services/BackendClient";
-import { splitApprovals } from "./ApprovalGroups";
+import { OutcomeChip } from "../../protocol/OutcomeChip";
+import { POLICY_PACK_CHANNEL, splitApprovals } from "./ApprovalGroups";
+
+/** An override's status in words; an unknown status is shown as returned. */
+function overrideWords(status: string): string {
+  const words: Record<string, string> = {
+    REQUESTED: "Override requested",
+    requested: "Override requested",
+    PENDING: "Override pending",
+    pending: "Override pending",
+  };
+  return words[status] ?? `Override ${status.toLowerCase()}`;
+}
+
+function readableTime(value: string): string | null {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value || null : parsed.toLocaleString();
+}
 
 export function inspectApprovalDossier(
   approval: PendingApproval,
@@ -50,10 +67,12 @@ export function ApprovalsPanel(props: {
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: real.length > 0 ? 1 : 0 }}>
-        <Typography variant="subtitle2" component="h2">
+        <Typography variant="h6" component="h2">
           Awaiting review
         </Typography>
-        {real.length > 0 && <Chip size="small" label={real.length} color="warning" />}
+        {real.length > 0 && (
+          <Chip size="small" label={real.length} color="warning" aria-label={`${real.length} waiting`} />
+        )}
       </Stack>
 
       {real.length === 0 ? (
@@ -100,30 +119,26 @@ function ApprovalList(props: {
       {props.approvals.map((approval) => (
         <Box key={approval.evaluation_id}>
           <Stack direction="row" spacing={1} alignItems="center">
-            {/* The protocol's own outcome word, never re-labelled here. */}
-            <Chip
-              size="small"
-              label={approval.outcome}
-              color={approval.outcome === "ESCALATE" ? "error" : "warning"}
-              variant={approval.outcome === "ESCALATE" ? "filled" : "outlined"}
-            />
+            <OutcomeChip outcome={approval.outcome} mode={approval.mode} />
             <Typography variant="body2">{approval.decision_type || "—"}</Typography>
             {approval.override_status && (
-              <Chip size="small" variant="outlined" label={`override ${approval.override_status}`} />
+              <Chip size="small" variant="outlined" label={overrideWords(approval.override_status)} />
             )}
             <Box sx={{ flex: 1 }} />
             {approval.dossier_id && (
               <Button size="small" onClick={() => inspectApprovalDossier(approval, props.onInspect)}>
-                Inspect dossier
+                Open record
               </Button>
             )}
           </Stack>
           <Typography variant="caption" color="text.secondary">
             {[
-              approval.channel,
+              approval.channel && approval.channel !== POLICY_PACK_CHANNEL
+                ? `from ${approval.channel}`
+                : null,
               approval.amount ? `amount ${approval.amount}` : null,
               approval.policy_version ? `policy ${approval.policy_version}` : null,
-              approval.created_at,
+              readableTime(approval.created_at),
             ]
               .filter(Boolean)
               .join(" · ")}

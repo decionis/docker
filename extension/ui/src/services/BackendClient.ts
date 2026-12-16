@@ -208,9 +208,13 @@ interface Transport {
 function parseErrorBody(status: number, body: unknown): BackendError {
   if (body && typeof body === "object" && "error" in body) {
     const inner = (body as { error: { code?: string; message?: string } }).error;
-    return new BackendError(status, inner.code ?? "error", inner.message ?? "Request failed.");
+    return new BackendError(status, inner.code ?? "error", inner.message ?? `Decionis answered with an error (HTTP ${status}). Try again in a moment.`);
   }
-  return new BackendError(status, "error", "Request failed.");
+  return new BackendError(
+    status,
+    "error",
+    `Decionis answered with an error (HTTP ${status}). Try again in a moment.`,
+  );
 }
 
 /** Runs inside Docker Desktop: requests ride the extension socket. */

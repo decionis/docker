@@ -1,3 +1,4 @@
+import { errorWords } from "../../services/ErrorWords";
 import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
@@ -14,7 +15,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useRef, useState } from "react";
 
-import { BackendClient, BackendError, type DaemonStatus } from "../../services/BackendClient";
+import { BackendClient, type DaemonStatus } from "../../services/BackendClient";
 import { signInErrorMessage } from "../../services/SignInErrors";
 
 const DEFAULT_API_HOST = "api.decionis.com";
@@ -114,7 +115,7 @@ export function ConnectionSettings(props: {
         })();
       }, BROWSER_POLL_MS);
     } catch (raw) {
-      setError(raw instanceof BackendError ? raw.message : "The Decionis daemon is not reachable.");
+      setError(errorWords(raw));
     }
   };
 
@@ -133,11 +134,7 @@ export function ConnectionSettings(props: {
       props.onClose();
     } catch (raw) {
       setError(
-        usingToken
-          ? raw instanceof BackendError
-            ? raw.message
-            : "The Decionis daemon is not reachable."
-          : signInErrorMessage(raw),
+        usingToken ? errorWords(raw) : signInErrorMessage(raw),
       );
     } finally {
       setBusy(false);
@@ -153,7 +150,7 @@ export function ConnectionSettings(props: {
       props.onChanged(next);
       props.onClose();
     } catch (raw) {
-      setError(raw instanceof BackendError ? raw.message : "The Decionis daemon is not reachable.");
+      setError(errorWords(raw));
     } finally {
       setBusy(false);
     }
@@ -166,15 +163,15 @@ export function ConnectionSettings(props: {
         <Stack spacing={2} sx={{ mt: 1 }}>
           {connected && (
             <Alert severity="success">
-              Connected to org {props.status?.org_id} at {props.status?.base_url}.
+              Connected to workspace {props.status?.org_id} at {props.status?.base_url}.
             </Alert>
           )}
           {error && <Alert severity="error">{error}</Alert>}
 
           <Typography variant="body2" color="text.secondary">
-            Sign in with your browser — your workspace is created on first sign-in and Docker
-            Desktop connects itself. The credential is minted server-side and held only by the
-            extension backend.
+            Sign in with your browser. Decionis creates your workspace the first time you sign in,
+            and Docker Desktop connects on its own. Only the extension's backend holds the
+            credential.
           </Typography>
           {waitingBrowser ? (
             <Stack direction="row" spacing={1.5} alignItems="center">
@@ -191,9 +188,9 @@ export function ConnectionSettings(props: {
           )}
 
           <Typography variant="body2" color="text.secondary" sx={{ pt: 1 }}>
-            Or paste a single-use <strong>enrollment token</strong> from your Decionis
-            organization. It is exchanged once for a scoped credential that only the extension
-            backend holds — nothing is stored in this UI.
+            Or paste a single-use <strong>enrollment token</strong> from your Decionis workspace.
+            The extension's backend swaps it once for its own credential; nothing is kept in this
+            window.
           </Typography>
           <TextField
             label="Enrollment token"
@@ -218,9 +215,9 @@ export function ConnectionSettings(props: {
             <AccordionDetails>
               <Stack spacing={2}>
                 <Typography variant="body2" color="text.secondary">
-                  Decionis finds your workspace and issues the extension its own
-                  credential — there is no key to copy. Your password is used for
-                  this one request and is never stored.
+                  Decionis finds your workspace and gives the extension its own credential,
+                  so there is no key to copy. Your password is used for this one request and
+                  is never stored.
                 </Typography>
                 <Alert severity={isCustomDestination ? "warning" : "info"}>
                   {isCustomDestination

@@ -1,16 +1,4 @@
-/** The shape of a BackendError: what the daemon answered, by code. */
-interface DaemonAnswer {
-  code: string;
-  message: string;
-}
-
-function isDaemonAnswer(raw: unknown): raw is DaemonAnswer {
-  return (
-    raw instanceof Error &&
-    typeof (raw as Partial<DaemonAnswer>).code === "string" &&
-    typeof raw.message === "string"
-  );
-}
+import { BACKEND_UNREACHABLE, isDaemonAnswer, sentence } from "./ErrorWords";
 
 /**
  * What to tell someone whose email-and-password sign-in did not connect.
@@ -21,8 +9,8 @@ function isDaemonAnswer(raw: unknown): raw is DaemonAnswer {
  * point them at the browser sign-in, which works for every account.
  */
 export function signInErrorMessage(raw: unknown): string {
-  if (!isDaemonAnswer(raw)) return "The Decionis daemon is not reachable.";
-  const said = sentence(raw.message);
+  if (!isDaemonAnswer(raw)) return BACKEND_UNREACHABLE;
+  const said = sentence(raw.message, "Sign-in did not complete.");
   if (raw.code === "invalid_credentials") {
     return `${said} If you sign in to Decionis with Google, GitHub or single sign-on, use Continue in browser instead.`;
   }
@@ -30,12 +18,4 @@ export function signInErrorMessage(raw: unknown): string {
     return `${said} Use Continue in browser to create one.`;
   }
   return said;
-}
-
-/** The daemon answers in fragments ("that account has no …"); show sentences. */
-function sentence(text: string): string {
-  const trimmed = text.trim();
-  if (trimmed === "") return "Sign-in did not complete.";
-  const capitalised = trimmed[0].toUpperCase() + trimmed.slice(1);
-  return /[.!?]$/.test(capitalised) ? capitalised : `${capitalised}.`;
 }

@@ -1,3 +1,4 @@
+import { errorWords } from "./services/ErrorWords";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -81,10 +82,8 @@ export function App() {
       // stale; only a list that never loaded is replaced by the error.
       if (raw instanceof BackendError && raw.code === "not_connected") {
         setFeedError(null); // the disconnected state renders instead
-      } else if (raw instanceof BackendError) {
-        setFeedError(raw.message);
       } else {
-        setFeedError("The Decionis daemon is not reachable.");
+        setFeedError(errorWords(raw));
       }
     }
   }, [backend, mode]);
@@ -152,7 +151,7 @@ export function App() {
         // look like an empty one.
         setApprovals(null);
         setApprovalsError(
-          raw instanceof BackendError ? raw.message : "The Decionis daemon is not reachable.",
+          errorWords(raw),
         );
       });
   }, [status?.connected, backend, decisions]);
@@ -284,8 +283,7 @@ export function App() {
 
         {autoConnectOutcome?.kind === "reconnected" && (
           <Alert severity="success" onClose={() => setAutoConnectOutcome(null)}>
-            {autoConnectOutcome.notice} Its earlier keys were retired and this extension holds a
-            fresh one.
+            {autoConnectOutcome.notice} Its decisions are all still there.
           </Alert>
         )}
 
@@ -334,10 +332,6 @@ export function App() {
 
         {firstRun && policyPack}
 
-        {connected && decisions && decisions.response.reports.length > 0 && (
-          <SummaryStrip summary={decisions.response.summary} />
-        )}
-
         {phase === "setting_up" && (
           <Card variant="outlined" sx={{ p: 4 }} aria-busy="true">
             <Typography variant="h6" component="h2" align="center" gutterBottom>
@@ -361,6 +355,11 @@ export function App() {
             onRetry={() => void refreshDecisions()}
             emptyGuide={
               firstRun ? <FirstRunGuide onOpenExternal={(url) => backend.openExternal(url)} /> : undefined
+            }
+            summary={
+              decisions && decisions.response.reports.length > 0 ? (
+                <SummaryStrip summary={decisions.response.summary} mode={mode} />
+              ) : undefined
             }
             mode={mode}
             onModeChange={setMode}

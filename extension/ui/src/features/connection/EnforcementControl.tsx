@@ -1,3 +1,4 @@
+import { errorWords } from "../../services/ErrorWords";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -53,7 +54,7 @@ export function EnforcementControl(props: {
       setClaiming(true);
     } catch (raw) {
       setError(
-        raw instanceof BackendError ? raw.message : "The Decionis daemon is not reachable.",
+        errorWords(raw),
       );
     } finally {
       setBusy(false);
@@ -75,7 +76,7 @@ export function EnforcementControl(props: {
         props.backend.workspace().then(props.onChanged).catch(() => {});
       } else {
         setError(
-          raw instanceof BackendError ? raw.message : "The Decionis daemon is not reachable.",
+          errorWords(raw),
         );
       }
     } finally {
