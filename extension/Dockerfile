@@ -31,6 +31,10 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
 
 FROM ${ALPINE_BASE}
 ARG IMAGE_VERSION=dev
+# The published base image can trail its own package repository by days, and
+# Trivy fails the build on a HIGH fix that is already released. Upgrading here
+# ships the patched packages without waiting for the next image digest.
+RUN apk upgrade --no-cache
 # Docker Desktop reads an extension's metadata only from com.docker.* labels,
 # a namespace hadolint reserves (DL3048), so the rule is waived here alone.
 # hadolint ignore=DL3048

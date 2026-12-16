@@ -21,6 +21,10 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
 
 FROM ${ALPINE_BASE}
 ARG IMAGE_VERSION=dev
+# The published base image can trail its own package repository by days, and
+# Trivy fails the build on a HIGH fix that is already released. Upgrading here
+# ships the patched packages without waiting for the next image digest.
+RUN apk upgrade --no-cache
 LABEL org.opencontainers.image.title="Decionis authority gate" \
     org.opencontainers.image.description="Action-aware execution gate: describe an action, get a verdict from Decionis, enforce it. No traffic interception, no local policy evaluation." \
     org.opencontainers.image.vendor="Decionis" \
