@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { BACKEND_UNREACHABLE } from "../src/services/ErrorWords";
 import { signInErrorMessage } from "../src/services/SignInErrors";
 
 /** Stands in for BackendClient's BackendError, whose module needs Docker Desktop. */
@@ -40,7 +41,7 @@ describe("email and password sign-in errors", () => {
     );
   });
 
-  it("names an unreachable daemon", () => {
-    expect(signInErrorMessage(new TypeError("fetch failed"))).toBe("The Decionis daemon is not reachable.");
+  it("says the backend is not answering and what to do", () => {
+    expect(signInErrorMessage(new TypeError("fetch failed"))).toBe(BACKEND_UNREACHABLE);
   });
 });

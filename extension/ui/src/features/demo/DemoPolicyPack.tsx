@@ -1,3 +1,4 @@
+import { errorWords } from "../../services/ErrorWords";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -8,10 +9,10 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useState } from "react";
 
-import { presentOutcome } from "../../protocol/VerdictLabels";
+import { OutcomeChip } from "../../protocol/OutcomeChip";
+import { describeOutcome } from "../../protocol/VerdictLabels";
 import {
   BackendClient,
-  BackendError,
   type DemoEvaluationResult,
   type DemoScenario,
 } from "../../services/BackendClient";
@@ -74,7 +75,7 @@ export function DemoPolicyPack(props: {
       await props.onCompleted();
     } catch (raw) {
       setError(
-        raw instanceof BackendError ? raw.message : "The Decionis daemon is not reachable.",
+        errorWords(raw),
       );
     } finally {
       setRunning(false);
@@ -116,20 +117,9 @@ export function DemoPolicyPack(props: {
         {running && <LinearProgress variant="determinate" value={(results.length / scenarios.length) * 100} />}
 
         <Stack direction="row" spacing={1}>
-          {outcomeChipEntries(counts).map((entry) => {
-            const presentation = presentOutcome(entry.outcome);
-            return (
-              <Chip
-                key={entry.outcome}
-                size="small"
-                color={presentation.tone}
-                label={`${presentation.label} ${entry.count}`}
-              />
-            );
-          })}
           {results.length > 0 && (
             <Typography variant="caption" color="text.secondary" sx={{ alignSelf: "center" }}>
-              {results.length}/{scenarios.length} evaluated by the control plane
+              {results.length} of {scenarios.length} decided by Decionis
             </Typography>
           )}
         </Stack>
@@ -153,15 +143,14 @@ export function DemoPolicyPack(props: {
                         justifyContent="space-between"
                         alignItems="center"
                       >
-                        <Typography variant="caption" noWrap title={scenario.description}>
+                        <Typography variant="caption" title={scenario.description} sx={{ minWidth: 0 }}>
                           {scenario.label}
                         </Typography>
-                        <Chip
-                          size="small"
-                          color={result ? presentOutcome(result.outcome).tone : "default"}
-                          variant={result ? "filled" : "outlined"}
-                          label={result ? presentOutcome(result.outcome).label : "READY"}
-                        />
+                        {result ? (
+                          <OutcomeChip outcome={result.outcome} mode={result.mode} />
+                        ) : (
+                          <Chip size="small" variant="outlined" label="Not run yet" sx={{ flexShrink: 0 }} />
+                        )}
                       </Stack>
                     );
                   })}
@@ -172,9 +161,10 @@ export function DemoPolicyPack(props: {
 
         {results.length === scenarios.length && results.length > 0 && (
           <Alert severity="success">
-            Live policy results:{" "}
+            Decionis decided all {results.length}:{" "}
             {outcomeChipEntries(counts)
-              .map((entry) => `${entry.count} ${presentOutcome(entry.outcome).label}`)
+              .filter((entry) => entry.count > 0)
+              .map((entry) => `${entry.count} ${describeOutcome(entry.outcome, "SHADOW").words.toLowerCase()}`)
               .join(", ")}
             . They are in the shadow decisions below.
           </Alert>

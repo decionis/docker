@@ -1,7 +1,6 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
-import Chip from "@mui/material/Chip";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -20,7 +19,14 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useMemo, useState, type ReactNode } from "react";
 
-import { REPORT_MODES, presentOutcome, type ReportMode } from "../../protocol/VerdictLabels";
+import { OutcomeChip } from "../../protocol/OutcomeChip";
+import {
+  REPORT_MODES,
+  describeOutcome,
+  presentExecutionAction,
+  presentMode,
+  type ReportMode,
+} from "../../protocol/VerdictLabels";
 import type {
   DecisionReport,
   DecisionsPayload,
@@ -33,21 +39,29 @@ import {
   type DecisionFilters,
 } from "./DecisionFilters";
 
-export function OutcomeChip(props: { outcome: string }) {
-  const presentation = presentOutcome(props.outcome);
-  return (
-    <Chip
-      size="small"
-      label={presentation.label}
-      color={presentation.tone === "info" ? "default" : presentation.tone}
-      variant={presentation.tone === "info" ? "outlined" : "filled"}
-    />
-  );
-}
-
 function displayValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   return String(value);
+}
+
+/** The table's time: day, month and minute; the details keep the full stamp. */
+/** Keeps Details and Record in reach when the table scrolls sideways. */
+const STICKY_ACTIONS = {
+  whiteSpace: "nowrap",
+  position: "sticky",
+  right: 0,
+  bgcolor: "background.paper",
+} as const;
+
+function shortTime(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return displayValue(value);
+  return parsed.toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function displayTime(value: string): string {
@@ -64,6 +78,25 @@ function DetailField(props: { label: string; value: unknown; wide?: boolean }) {
       <Typography variant="body2" sx={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
         {displayValue(props.value)}
       </Typography>
+    </Box>
+  );
+}
+
+function DetailSection(props: { title: string; children: ReactNode }) {
+  return (
+    <Box component="section">
+      <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+        {props.title}
+      </Typography>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+          gap: 2,
+        }}
+      >
+        {props.children}
+      </Box>
     </Box>
   );
 }
@@ -86,40 +119,46 @@ function DecisionDetails(props: {
       {report && (
         <>
           <DialogContent dividers>
-            <Box
-              sx={{
-                display: "grid",
-                gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
-                gap: 2,
-              }}
-            >
-              <DetailField label="Evaluation ID" value={report.evaluation_id} />
-              <DetailField label="Dossier ID" value={report.dossier_id} />
-              <DetailField label="Created" value={displayTime(report.created_at)} />
-              <DetailField label="Mode" value={report.mode} />
-              <DetailField label="Decision type" value={report.decision_type} />
-              <DetailField label="Decision domain" value={report.decision_domain} />
-              <DetailField label="Outcome" value={report.outcome} />
-              <DetailField label="Execution action" value={report.execution_action} />
-              <DetailField label="Policy version" value={report.policy_version} />
-              <DetailField label="Selected rule ID" value={report.selected_rule_id} />
-              <DetailField label="Risk score" value={report.risk_score} />
-              <DetailField label="Confidence" value={report.confidence} />
-              <DetailField label="Channel" value={report.channel} />
-              <DetailField label="Amount" value={report.amount} />
-              <DetailField
-                label="Would execute"
-                value={report.would_execute ? "Yes" : "No"}
-              />
-              <Box />
-              <DetailField label="Reason" value={report.reason} wide />
-              <DetailField label="Policy guard reason" value={report.policy_guard_reason} wide />
-              <DetailField
-                label="Policy evaluation resolution"
-                value={report.policy_evaluation_resolution}
-                wide
-              />
-            </Box>
+            <Stack spacing={2.5}>
+              <DetailSection title="What Decionis decided">
+                <Box sx={{ gridColumn: "1 / -1" }}>
+                  <OutcomeChip outcome={report.outcome} mode={report.mode} size="medium" />
+                </Box>
+                <DetailField label="What happens to the action" value={presentExecutionAction(report.execution_action)} />
+                <DetailField
+                  label="Recorded"
+                  value={`${displayTime(report.created_at)} · ${presentMode(report.mode)}`}
+                />
+                <DetailField label="Why" value={report.reason} wide />
+              </DetailSection>
+
+              <DetailSection title="The action">
+                <DetailField label="Action" value={report.decision_type} />
+                <DetailField label="Area" value={report.decision_domain} />
+                <DetailField label="Came from" value={report.channel} />
+                <DetailField label="Amount" value={report.amount} />
+              </DetailSection>
+
+              <DetailSection title="The policy">
+                <DetailField label="Policy version" value={report.policy_version} />
+                <DetailField label="Rule that decided" value={report.selected_rule_id} />
+                <DetailField label="Policy check" value={report.policy_guard_reason} wide />
+                <DetailField
+                  label="How the policy resolved"
+                  value={report.policy_evaluation_resolution}
+                  wide
+                />
+              </DetailSection>
+
+              <DetailSection title="Record">
+                <DetailField label="Returned outcome" value={report.outcome} />
+                <DetailField label="Returned execution action" value={report.execution_action} />
+                <DetailField label="Risk score" value={report.risk_score} />
+                <DetailField label="Confidence" value={report.confidence} />
+                <DetailField label="Evaluation ID" value={report.evaluation_id} />
+                <DetailField label="Dossier ID" value={report.dossier_id} />
+              </DetailSection>
+            </Stack>
           </DialogContent>
           <DialogActions>
             <Button onClick={props.onClose}>Close</Button>
@@ -131,7 +170,7 @@ function DecisionDetails(props: {
                   props.onInspect(report.dossier_id);
                 }}
               >
-                Inspect dossier
+                Open record
               </Button>
             )}
           </DialogActions>
@@ -212,14 +251,14 @@ export function DecisionFeed(props: {
           <TextField
             select
             size="small"
-            label="Mode"
+            label="View"
             value={props.mode}
             onChange={(event) => props.onModeChange(event.target.value as ReportMode)}
-            sx={{ width: 180 }}
+            sx={{ width: 300 }}
           >
             {REPORT_MODES.map((mode) => (
               <MenuItem key={mode} value={mode}>
-                {mode}
+                {presentMode(mode)}
               </MenuItem>
             ))}
           </TextField>
@@ -249,28 +288,28 @@ export function DecisionFeed(props: {
             <TextField
               select
               size="small"
-              label="Outcome"
+              label="Decision"
               value={filters.outcome}
               onChange={(event) => setFilter("outcome", event.target.value)}
             >
-              <MenuItem value="">All outcomes</MenuItem>
+              <MenuItem value="">All decisions</MenuItem>
               {outcomes.map((outcome) => (
                 <MenuItem key={outcome} value={outcome}>
-                  {outcome}
+                  {describeOutcome(outcome, props.mode).words}
                 </MenuItem>
               ))}
             </TextField>
             <TextField
               select
               size="small"
-              label="Execution"
+              label="What happens"
               value={filters.executionAction}
               onChange={(event) => setFilter("executionAction", event.target.value)}
             >
-              <MenuItem value="">All actions</MenuItem>
+              <MenuItem value="">Anything</MenuItem>
               {executionActions.map((action) => (
                 <MenuItem key={action} value={action}>
-                  {action}
+                  {presentExecutionAction(action)}
                 </MenuItem>
               ))}
             </TextField>
@@ -342,7 +381,7 @@ export function DecisionFeed(props: {
           (props.emptyGuide ?? (
             <Box sx={{ p: 4, textAlign: "center" }}>
               <Typography variant="body2" color="text.secondary">
-                No {props.mode} decision evaluations reported for this workspace yet.
+                No decisions in this view yet. Try another view.
               </Typography>
             </Box>
           ))
@@ -358,12 +397,14 @@ export function DecisionFeed(props: {
               <TableHead>
                 <TableRow>
                   <TableCell>Time</TableCell>
-                  <TableCell>Decision type</TableCell>
-                  <TableCell>Outcome</TableCell>
-                  <TableCell>Execution</TableCell>
+                  <TableCell>Action</TableCell>
+                  <TableCell>Decision</TableCell>
+                  <TableCell>What happens</TableCell>
                   <TableCell>Policy version</TableCell>
                   <TableCell>Reason</TableCell>
-                  <TableCell align="right">Actions</TableCell>
+                  <TableCell align="right" sx={{ ...STICKY_ACTIONS, zIndex: 3 }}>
+                    Actions
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -382,27 +423,33 @@ export function DecisionFeed(props: {
                       }
                     }}
                   >
-                    <TableCell sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-                      {displayTime(report.created_at)}
+                    <TableCell
+                      sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}
+                      title={displayTime(report.created_at)}
+                    >
+                      {shortTime(report.created_at)}
                     </TableCell>
                     <TableCell>{displayValue(report.decision_type)}</TableCell>
                     <TableCell>
-                      <OutcomeChip outcome={report.outcome} />
+                      <OutcomeChip outcome={report.outcome} mode={report.mode} />
                     </TableCell>
-                    <TableCell>{displayValue(report.execution_action)}</TableCell>
-                    <TableCell>{displayValue(report.policy_version)}</TableCell>
-                    <TableCell sx={{ maxWidth: 320 }}>
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>
+                      {displayValue(presentExecutionAction(report.execution_action))}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>{displayValue(report.policy_version)}</TableCell>
+                    <TableCell sx={{ maxWidth: 260 }}>
                       <Typography variant="body2" noWrap title={report.reason}>
                         {displayValue(report.reason)}
                       </Typography>
                     </TableCell>
-                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                    <TableCell align="right" sx={STICKY_ACTIONS}>
                       <Button
                         size="small"
                         onClick={(event) => {
                           event.stopPropagation();
                           setSelectedReport(report);
                         }}
+                        aria-label={`Details for ${report.decision_type}`}
                       >
                         Details
                       </Button>
@@ -413,8 +460,9 @@ export function DecisionFeed(props: {
                             event.stopPropagation();
                             props.onInspect(report.dossier_id);
                           }}
+                          aria-label={`Open the signed record for ${report.decision_type}`}
                         >
-                          Inspect
+                          Record
                         </Button>
                       )}
                     </TableCell>

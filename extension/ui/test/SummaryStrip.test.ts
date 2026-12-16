@@ -23,6 +23,7 @@ describe("decision summary drift visibility", () => {
   it("renders backend mismatch and near-miss counts and rates as percentages", () => {
     const html = renderToStaticMarkup(
       createElement(SummaryStrip, {
+        mode: "ENFORCEMENT",
         summary: summary({
           policy_mismatch_count: 2,
           policy_mismatch_rate: 0.25,
@@ -33,9 +34,9 @@ describe("decision summary drift visibility", () => {
     );
 
     expect(html).toContain("Policy mismatches");
-    expect(html).toContain("25% of evaluations");
+    expect(html).toContain("25% of decisions");
     expect(html).toContain("Near misses");
-    expect(html).toContain("12.5% of evaluations");
+    expect(html).toContain("12.5% of decisions");
   });
 
   it("distinguishes a returned zero rate from an absent rate", () => {
@@ -44,10 +45,11 @@ describe("decision summary drift visibility", () => {
 
     const html = renderToStaticMarkup(
       createElement(SummaryStrip, {
+        mode: "ENFORCEMENT",
         summary: summary({ policy_mismatch_count: 0, policy_mismatch_rate: 0 }),
       }),
     );
-    expect(html).toContain("0% of evaluations");
-    expect(html).toContain("— of evaluations");
+    expect(html).toContain("0% of decisions");
+    expect(html).toContain("— of decisions");
   });
 });

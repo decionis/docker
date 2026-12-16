@@ -36,13 +36,13 @@ export function StatusHeader(props: {
           Decionis
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Execution authority for AI agents — decisions, verdicts, and signed Decision Dossiers.
+          Decides what your AI agents may do before they act, and keeps a signed record of each decision.
         </Typography>
       </Box>
       <Box role="status" aria-live="polite">
         {phase === "connected" ? (
           <Tooltip title={`Workspace ${status?.org_id ?? ""} · ${status?.base_url ?? ""}`}>
-            <Chip color="success" label="Connected" size="small" />
+            <Chip color="success" label="Connected" size="small" tabIndex={0} />
           </Tooltip>
         ) : (
           <Chip label={PHASE_CHIPS[phase].label} color={PHASE_CHIPS[phase].color} size="small" />

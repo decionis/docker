@@ -3,6 +3,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
 
+import { describeOutcome } from "../../protocol/VerdictLabels";
 import type { DecisionSummary } from "../../services/BackendClient";
 
 function Stat(props: { label: string; value: ReactNode; detail?: string }) {
@@ -36,28 +37,29 @@ function optionalCount(count: number | null | undefined): number | string {
 }
 
 /**
- * Counts straight from the published report summary — the labels reuse the
- * summary's own field vocabulary (would approve / block / escalate, review
- * required), never repo-local synonyms.
+ * Counts straight from the published report summary, labelled with the plain
+ * words of the vocabulary module in the form that fits the view: "Would be
+ * stopped" for shadow decisions, "Stopped" for enforced ones.
  */
-export function SummaryStrip(props: { summary: DecisionSummary }) {
+export function SummaryStrip(props: { summary: DecisionSummary; mode: string }) {
   const { summary } = props;
+  const words = (outcome: string) => describeOutcome(outcome, props.mode).words;
   return (
     <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-      <Stat label="Evaluations" value={summary.total_evaluations} />
-      <Stat label="Would approve" value={summary.would_approve_count} />
-      <Stat label="Would block" value={summary.would_block_count} />
-      <Stat label="Would escalate" value={summary.would_escalate_count} />
-      <Stat label="Review required" value={summary.review_required_count} />
+      <Stat label="Decisions" value={summary.total_evaluations} />
+      <Stat label={words("APPROVE")} value={summary.would_approve_count} />
+      <Stat label={words("REJECT")} value={summary.would_block_count} />
+      <Stat label={words("ESCALATE")} value={summary.would_escalate_count} />
+      <Stat label={words("REVIEW")} value={summary.review_required_count} />
       <Stat
         label="Policy mismatches"
         value={optionalCount(summary.policy_mismatch_count)}
-        detail={`${formatSummaryRate(summary.policy_mismatch_rate)} of evaluations`}
+        detail={`${formatSummaryRate(summary.policy_mismatch_rate)} of decisions`}
       />
       <Stat
         label="Near misses"
         value={optionalCount(summary.near_miss_count)}
-        detail={`${formatSummaryRate(summary.near_miss_rate)} of evaluations`}
+        detail={`${formatSummaryRate(summary.near_miss_rate)} of decisions`}
       />
     </Stack>
   );
