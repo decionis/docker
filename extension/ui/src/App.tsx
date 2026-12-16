@@ -1,7 +1,10 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ConnectionSettings } from "./features/connection/ConnectionSettings";
@@ -12,6 +15,7 @@ import { DossierInspector } from "./features/dossiers/DossierInspector";
 import { EnforcementControl } from "./features/connection/EnforcementControl";
 import { ApprovalsPanel } from "./features/decisions/ApprovalsPanel";
 import { DemoPolicyPack } from "./features/demo/DemoPolicyPack";
+import { FirstRunGuide } from "./features/onboarding/FirstRunGuide";
 import type { ReportMode } from "./protocol/VerdictLabels";
 import {
   BackendClient,
@@ -23,6 +27,7 @@ import {
   type WorkspaceState,
 } from "./services/BackendClient";
 import { interpretAutoConnect, type AutoConnectOutcome } from "./services/AutoConnect";
+import { connectionPhase, type SetupState } from "./services/ConnectionPhase";
 import {
   dismissUpdateVersion,
   readDismissedVersion,
@@ -34,6 +39,10 @@ const POLL_INTERVAL_MS = 10_000;
 export function App() {
   const backend = useMemo(() => new BackendClient(), []);
   const [status, setStatus] = useState<DaemonStatus | null>(null);
+  const [statusChecked, setStatusChecked] = useState(false);
+  const [reachable, setReachable] = useState(false);
+  const [setup, setSetup] = useState<SetupState>("idle");
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [decisions, setDecisions] = useState<DecisionsPayload | null>(null);
   const [mode, setMode] = useState<ReportMode>("ENFORCEMENT");
   const [feedError, setFeedError] = useState<string | null>(null);
@@ -51,8 +60,13 @@ export function App() {
   const refreshStatus = useCallback(async () => {
     try {
       setStatus(await backend.status());
+      setReachable(true);
     } catch {
-      setStatus(null);
+      // Keep the last status: a backend that stops answering is shown as
+      // unreachable, never as a workspace that was disconnected.
+      setReachable(false);
+    } finally {
+      setStatusChecked(true);
     }
   }, [backend]);
 
@@ -61,8 +75,10 @@ export function App() {
       const payload = await backend.decisions(mode, 100);
       setDecisions(payload);
       setFeedError(null);
+      setLastUpdated(new Date());
     } catch (raw) {
-      setDecisions(null);
+      // A failed refresh keeps the list already on screen and says it is
+      // stale; only a list that never loaded is replaced by the error.
       if (raw instanceof BackendError && raw.code === "not_connected") {
         setFeedError(null); // the disconnected state renders instead
       } else if (raw instanceof BackendError) {
@@ -86,20 +102,27 @@ export function App() {
   // so a repeat run reconnects the workspace this install already minted
   // (worth a quiet notice) — or learns that workspace belongs to an account
   // now and offers sign-in instead.
-  useEffect(() => {
-    if (status === null || status.connected || autoSignupTried.current) return;
-    autoSignupTried.current = true;
+  const runSetup = useCallback(() => {
+    setSetup("running");
     backend
       .connectAuto()
       .then((next) => {
         setStatus(next);
+        setSetup("idle");
         const outcome = interpretAutoConnect(next);
         if (outcome.kind !== "fresh") setAutoConnectOutcome(outcome);
       })
       .catch(() => {
-        /* leave the disconnected view and its connect options in place */
+        // Said, not swallowed: the person gets a retry and the other ways in.
+        setSetup("failed");
       });
-  }, [status, backend]);
+  }, [backend]);
+
+  useEffect(() => {
+    if (status === null || status.connected || autoSignupTried.current) return;
+    autoSignupTried.current = true;
+    runSetup();
+  }, [status, runSetup]);
 
   useEffect(() => {
     backend
@@ -144,6 +167,12 @@ export function App() {
     setMode(enforcementEnabled ? "ENFORCEMENT" : "SHADOW");
   }, [enforcementEnabled]);
 
+  // A list from another mode must never be shown under this one.
+  useEffect(() => {
+    setDecisions(null);
+    setFeedError(null);
+  }, [mode]);
+
   useEffect(() => {
     if (!status?.connected) {
       setDecisions(null);
@@ -156,11 +185,45 @@ export function App() {
     };
   }, [status?.connected, refreshDecisions]);
 
+  const phase = connectionPhase({
+    checked: statusChecked,
+    reachable,
+    connected: Boolean(status?.connected),
+    setup,
+  });
+  const connected = phase === "connected";
+  // First run: the shadow feed is empty. Shadow is where every workspace
+  // starts and where the policy pack writes, so an empty enforcement feed in a
+  // workspace that has shadow history is not a first run.
+  const firstRun =
+    connected && mode === "SHADOW" && decisions !== null && decisions.response.reports.length === 0;
+
+  const policyPack = connected && (
+    <DemoPolicyPack
+      backend={backend}
+      onCompleted={async () => {
+        setMode("SHADOW");
+        const [nextWorkspace, nextApprovals, nextDecisions] = await Promise.all([
+          backend.workspace(),
+          backend.approvals(),
+          backend.decisions("SHADOW", 100),
+        ]);
+        setWorkspace(nextWorkspace);
+        setApprovals(nextApprovals.approvals ?? []);
+        setApprovalsError(null);
+        setDecisions(nextDecisions);
+        setFeedError(null);
+        setLastUpdated(new Date());
+      }}
+    />
+  );
+
   return (
     <Box sx={{ p: 3, maxWidth: 1200, mx: "auto" }}>
       <Stack spacing={2}>
         <StatusHeader
           status={status}
+          phase={phase}
           onOpenSettings={() => setSettingsOpen(true)}
           onRefresh={() => {
             void refreshStatus();
@@ -178,6 +241,44 @@ export function App() {
           >
             Version {updateInfo!.latest_version} is available (you have {updateInfo!.current_version}).
             Update with <code>docker extension update decionis/desktop-extension:{updateInfo!.latest_version}</code>.
+          </Alert>
+        )}
+
+        {phase === "unreachable" && (
+          <Alert
+            severity="error"
+            action={
+              <Button size="small" color="inherit" onClick={() => void refreshStatus()}>
+                Try again
+              </Button>
+            }
+          >
+            The extension&apos;s backend is not responding, so nothing here is current. If trying
+            again does not help, restart Docker Desktop.
+          </Alert>
+        )}
+
+        {phase === "not_connected" && setup === "failed" && (
+          <Alert
+            severity="warning"
+            action={
+              <Stack direction="row" spacing={1}>
+                <Button size="small" color="inherit" onClick={runSetup}>
+                  Try again
+                </Button>
+                <Button size="small" color="inherit" onClick={() => setSettingsOpen(true)}>
+                  Connect another way
+                </Button>
+              </Stack>
+            }
+          >
+            Your workspace could not be set up. Decionis may be unreachable from this machine.
+          </Alert>
+        )}
+
+        {connected && status?.last_error && (
+          <Alert severity="warning">
+            The last sync with Decionis failed: {status.last_error}
           </Alert>
         )}
 
@@ -211,33 +312,19 @@ export function App() {
           </Alert>
         )}
 
-        {feedError && <Alert severity="error">{feedError}</Alert>}
+        {connected && decisions && feedError && (
+          <Alert severity="warning">
+            Decisions could not be refreshed
+            {lastUpdated ? `, so this list is from ${lastUpdated.toLocaleTimeString()}` : ""}.{" "}
+            {feedError}
+          </Alert>
+        )}
 
-        {status?.connected && workspace && (
+        {connected && workspace && (
           <EnforcementControl backend={backend} workspace={workspace} onChanged={setWorkspace} />
         )}
 
-        {status?.connected && workspace && (
-          <DemoPolicyPack
-            backend={backend}
-            enforcementEnabled={workspace.enforcement_enabled}
-            onCompleted={async () => {
-              setMode("ENFORCEMENT");
-              const [nextWorkspace, nextApprovals, nextDecisions] = await Promise.all([
-                backend.workspace(),
-                backend.approvals(),
-                backend.decisions("ENFORCEMENT", 100),
-              ]);
-              setWorkspace(nextWorkspace);
-              setApprovals(nextApprovals.approvals ?? []);
-              setApprovalsError(null);
-              setDecisions(nextDecisions);
-              setFeedError(null);
-            }}
-          />
-        )}
-
-        {status?.connected && (approvals !== null || approvalsError) && (
+        {connected && (approvals !== null || approvalsError) && (
           <ApprovalsPanel
             approvals={approvals}
             error={approvalsError}
@@ -245,16 +332,44 @@ export function App() {
           />
         )}
 
-        {status?.connected && decisions && <SummaryStrip summary={decisions.response.summary} />}
+        {firstRun && policyPack}
 
-        <DecisionFeed
-          connected={Boolean(status?.connected)}
-          decisions={decisions}
-          mode={mode}
-          onModeChange={setMode}
-          onInspect={setInspectedDossierId}
-          onConnect={() => setSettingsOpen(true)}
-        />
+        {connected && decisions && decisions.response.reports.length > 0 && (
+          <SummaryStrip summary={decisions.response.summary} />
+        )}
+
+        {phase === "setting_up" && (
+          <Card variant="outlined" sx={{ p: 4 }} aria-busy="true">
+            <Typography variant="h6" component="h2" align="center" gutterBottom>
+              Setting up your workspace
+            </Typography>
+            <Typography variant="body2" color="text.secondary" align="center" sx={{ mb: 2 }}>
+              The extension is creating a Decionis workspace for this machine. It takes a few
+              seconds and needs no account.
+            </Typography>
+            <LinearProgress />
+          </Card>
+        )}
+
+        {(phase === "connected" || phase === "not_connected") && (
+          <DecisionFeed
+            connected={connected}
+            decisions={decisions}
+            loading={connected && decisions === null && feedError === null}
+            error={feedError}
+            lastUpdated={lastUpdated}
+            onRetry={() => void refreshDecisions()}
+            emptyGuide={
+              firstRun ? <FirstRunGuide onOpenExternal={(url) => backend.openExternal(url)} /> : undefined
+            }
+            mode={mode}
+            onModeChange={setMode}
+            onInspect={setInspectedDossierId}
+            onConnect={() => setSettingsOpen(true)}
+          />
+        )}
+
+        {!firstRun && policyPack}
       </Stack>
 
       <ConnectionSettings

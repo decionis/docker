@@ -2,6 +2,11 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
@@ -31,6 +36,7 @@ export function EnforcementControl(props: {
   const [busy, setBusy] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const { workspace } = props;
   const shadowOnly = workspace.provisional && !workspace.enforcement_enabled;
@@ -88,7 +94,11 @@ export function EnforcementControl(props: {
               shadowOnly ||
               (!workspace.enforcement_available && !workspace.enforcement_enabled)
             }
-            onChange={(event) => void toggle(event.target.checked)}
+            onChange={(event) =>
+              // Turning enforcement on changes what agents can do, so it is
+              // confirmed with its consequences named; turning it off is not.
+              event.target.checked ? setConfirming(true) : void toggle(false)
+            }
           />
         }
         label={
@@ -162,6 +172,39 @@ export function EnforcementControl(props: {
       )}
 
       {error && <Alert severity="error">{error}</Alert>}
+
+      <Dialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        aria-labelledby="enforcement-confirm-title"
+      >
+        <DialogTitle id="enforcement-confirm-title">Turn on enforcement?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Decionis&apos;s decisions start to take effect in this workspace. Actions its policy
+            stops will not run, and actions that need a person will wait until someone approves
+            them. Agents that send their actions through Decionis are stopped or held to match.
+          </DialogContentText>
+          <DialogContentText sx={{ mt: 1.5 }}>
+            You can turn enforcement off here at any time. Decisions keep being recorded either
+            way.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirming(false)} autoFocus>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              setConfirming(false);
+              void toggle(true);
+            }}
+          >
+            Turn on enforcement
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Stack>
   );
 }

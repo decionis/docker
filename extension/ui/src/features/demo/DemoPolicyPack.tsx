@@ -35,12 +35,13 @@ function outcomeChipEntries(counts: DemoCounts): Array<{ outcome: string; count:
 
 /**
  * A bounded live test of the installed starter policy. The daemon owns every
- * action descriptor; this UI sends only a scenario id and displays the exact
- * returned verdict. Nothing in this component executes the proposed action.
+ * action descriptor and asks for SHADOW on each, so the pack runs in any
+ * workspace, claimed or not, and gates and meters nothing. This UI sends only
+ * a scenario id and displays the exact returned verdict. Nothing in this
+ * component executes the proposed action.
  */
 export function DemoPolicyPack(props: {
   backend: BackendClient;
-  enforcementEnabled: boolean;
   onCompleted: () => void | Promise<void>;
 }) {
   const [scenarios, setScenarios] = useState<DemoScenario[]>([]);
@@ -59,7 +60,7 @@ export function DemoPolicyPack(props: {
   const counts = summarizeDemoResults(results);
 
   const run = async () => {
-    if (running || !props.enforcementEnabled || scenarios.length === 0) return;
+    if (running || scenarios.length === 0) return;
     setRunning(true);
     setResults([]);
     setError(null);
@@ -86,28 +87,29 @@ export function DemoPolicyPack(props: {
         <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
           <Box>
             <Stack direction="row" spacing={1} alignItems="center">
-              <Typography variant="subtitle1">Docker policy pack</Typography>
+              <Typography variant="subtitle1" component="h2">
+                Try the Docker policy pack
+              </Typography>
               {scenarios.length > 0 && (
                 <Chip size="small" variant="outlined" label={`${scenarios.length} live checks`} />
               )}
             </Stack>
             <Typography variant="caption" color="text.secondary">
-              Evaluates fixed action proposals in this workspace. No command, deployment, database,
-              registry, or secret action is executed.
+              Asks your workspace's policy about {scenarios.length || "ten"} fixed actions, in
+              shadow: Decionis decides each one and records it, nothing is stopped, and nothing
+              is run.
             </Typography>
           </Box>
           <Button
             variant="contained"
             onClick={() => void run()}
-            disabled={running || !props.enforcementEnabled || scenarios.length === 0}
+            disabled={running || scenarios.length === 0}
           >
             {running
               ? `Evaluating ${results.length + 1} of ${scenarios.length}`
-              : !props.enforcementEnabled
-                ? "Enable enforcement to run"
-                : scenarios.length > 0
-                  ? `Run ${scenarios.length} policy checks`
-                  : "Policy checks unavailable"}
+              : scenarios.length > 0
+                ? `Run ${scenarios.length} policy checks`
+                : "Policy checks unavailable"}
           </Button>
         </Stack>
 
@@ -174,7 +176,7 @@ export function DemoPolicyPack(props: {
             {outcomeChipEntries(counts)
               .map((entry) => `${entry.count} ${presentOutcome(entry.outcome).label}`)
               .join(", ")}
-            . Decision reports and review queue refreshed below.
+            . They are in the shadow decisions below.
           </Alert>
         )}
         {error && <Alert severity="error">Policy checks stopped. {error}</Alert>}

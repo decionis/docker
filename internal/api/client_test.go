@@ -113,3 +113,31 @@ func TestListPendingApprovalsReadsNumericAndStringAmounts(t *testing.T) {
 		t.Fatalf("null amount must stay nil, got %v", approvals[2].Amount)
 	}
 }
+
+func TestEvaluateDecisionSendsAModeOnlyWhenAsked(t *testing.T) {
+	var bodies []map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		bodies = append(bodies, body)
+		_ = json.NewEncoder(w).Encode(Verdict{Outcome: "ESCALATE", Mode: "SHADOW"})
+	}))
+	defer server.Close()
+
+	client, err := NewClient(Config{BaseURL: server.URL, OrgID: "0b6f8a3e-6f2a-4c3e-9b1d-2f4a5b6c7d8e", APIKey: "sk-test"})
+	if err != nil {
+		t.Fatalf("new client: %v", err)
+	}
+	if _, err := client.EvaluateDecision(context.Background(), ActionDescriptor{DecisionType: "image.publish", Mode: "SHADOW"}); err != nil {
+		t.Fatalf("evaluate with a mode: %v", err)
+	}
+	if _, err := client.EvaluateDecision(context.Background(), ActionDescriptor{DecisionType: "image.publish"}); err != nil {
+		t.Fatalf("evaluate without a mode: %v", err)
+	}
+	if bodies[0]["mode"] != "SHADOW" {
+		t.Fatalf("an asked-for mode must be sent: %v", bodies[0])
+	}
+	if _, present := bodies[1]["mode"]; present {
+		t.Fatalf("no mode must be sent unless asked, so the workspace setting applies: %v", bodies[1])
+	}
+}

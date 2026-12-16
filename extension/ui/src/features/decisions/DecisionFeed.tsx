@@ -7,6 +7,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
+import LinearProgress from "@mui/material/LinearProgress";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -17,7 +18,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { REPORT_MODES, presentOutcome, type ReportMode } from "../../protocol/VerdictLabels";
 import type {
@@ -143,6 +144,14 @@ function DecisionDetails(props: {
 export function DecisionFeed(props: {
   connected: boolean;
   decisions: DecisionsPayload | null;
+  /** The first load has not answered yet. */
+  loading: boolean;
+  /** Why the latest load failed; null when it worked. */
+  error: string | null;
+  lastUpdated: Date | null;
+  onRetry: () => void;
+  /** Shown instead of the bare empty message when this mode has no decisions. */
+  emptyGuide?: ReactNode;
   mode: ReportMode;
   onModeChange: (mode: ReportMode) => void;
   onInspect: (dossierId: string) => void;
@@ -172,13 +181,12 @@ export function DecisionFeed(props: {
   if (!props.connected) {
     return (
       <Card variant="outlined" sx={{ p: 4, textAlign: "center" }}>
-        <Typography variant="h6" gutterBottom>
-          Connect your Decionis org
+        <Typography variant="h6" component="h2" gutterBottom>
+          Connect a Decionis workspace
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Live decision evaluations, verdicts, and signed Decision Dossiers appear here once your
-          org is connected — paste a single-use enrollment token and the backend takes care of the
-          credentials. No API keys touch this UI.
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2, mx: "auto", maxWidth: "60ch" }}>
+          Decisions and their signed records appear here once a workspace is connected. Sign in
+          with your browser and the extension gets its own key, which never reaches this page.
         </Typography>
         <Button variant="contained" onClick={props.onConnect}>
           Connect
@@ -191,9 +199,16 @@ export function DecisionFeed(props: {
     <>
       <Card variant="outlined">
         <Stack direction="row" alignItems="center" spacing={2} sx={{ p: 2, pb: 1 }}>
-          <Typography variant="h6" sx={{ flex: 1 }}>
-            Decision evaluations
-          </Typography>
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="h6" component="h2">
+              Decision evaluations
+            </Typography>
+            {props.lastUpdated && (
+              <Typography variant="caption" color="text.secondary" aria-live="polite">
+                Updated {props.lastUpdated.toLocaleTimeString()}
+              </Typography>
+            )}
+          </Box>
           <TextField
             select
             size="small"
@@ -210,102 +225,127 @@ export function DecisionFeed(props: {
           </TextField>
         </Stack>
 
-        <Box
-          sx={{
-            px: 2,
-            pb: 1.5,
-            display: "grid",
-            gridTemplateColumns: "minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)) auto",
-            gap: 1,
-            alignItems: "center",
-            "@media (max-width: 1000px)": {
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-            },
-          }}
-        >
-          <TextField
-            size="small"
-            label="Search decisions"
-            placeholder="Type, reason, rule or ID"
-            value={filters.search}
-            onChange={(event) => setFilter("search", event.target.value)}
-          />
-          <TextField
-            select
-            size="small"
-            label="Outcome"
-            value={filters.outcome}
-            onChange={(event) => setFilter("outcome", event.target.value)}
+        {reports.length > 0 && (
+          <Box
+            sx={{
+              px: 2,
+              pb: 1.5,
+              display: "grid",
+              gridTemplateColumns: "minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)) auto",
+              gap: 1,
+              alignItems: "center",
+              "@media (max-width: 1000px)": {
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              },
+            }}
           >
-            <MenuItem value="">All outcomes</MenuItem>
-            {outcomes.map((outcome) => (
-              <MenuItem key={outcome} value={outcome}>
-                {outcome}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label="Execution"
-            value={filters.executionAction}
-            onChange={(event) => setFilter("executionAction", event.target.value)}
-          >
-            <MenuItem value="">All actions</MenuItem>
-            {executionActions.map((action) => (
-              <MenuItem key={action} value={action}>
-                {action}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label="Policy version"
-            value={filters.policyVersion}
-            onChange={(event) => setFilter("policyVersion", event.target.value)}
-          >
-            <MenuItem value="">All policies</MenuItem>
-            {policyVersions.map((version) => (
-              <MenuItem key={version} value={version}>
-                {version}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            select
-            size="small"
-            label="Domain or type"
-            value={filters.domainOrType}
-            onChange={(event) => setFilter("domainOrType", event.target.value)}
-          >
-            <MenuItem value="">All domains and types</MenuItem>
-            {domainsAndTypes.map((option) => (
-              <MenuItem key={option.value} value={option.value}>
-                {option.label}
-              </MenuItem>
-            ))}
-          </TextField>
-          <Button
-            size="small"
-            disabled={!filtersActive}
-            onClick={() => setFilters(EMPTY_DECISION_FILTERS)}
-          >
-            Clear filters
-          </Button>
-        </Box>
+            <TextField
+              size="small"
+              label="Search decisions"
+              placeholder="Type, reason, rule or ID"
+              value={filters.search}
+              onChange={(event) => setFilter("search", event.target.value)}
+            />
+            <TextField
+              select
+              size="small"
+              label="Outcome"
+              value={filters.outcome}
+              onChange={(event) => setFilter("outcome", event.target.value)}
+            >
+              <MenuItem value="">All outcomes</MenuItem>
+              {outcomes.map((outcome) => (
+                <MenuItem key={outcome} value={outcome}>
+                  {outcome}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Execution"
+              value={filters.executionAction}
+              onChange={(event) => setFilter("executionAction", event.target.value)}
+            >
+              <MenuItem value="">All actions</MenuItem>
+              {executionActions.map((action) => (
+                <MenuItem key={action} value={action}>
+                  {action}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Policy version"
+              value={filters.policyVersion}
+              onChange={(event) => setFilter("policyVersion", event.target.value)}
+            >
+              <MenuItem value="">All policies</MenuItem>
+              {policyVersions.map((version) => (
+                <MenuItem key={version} value={version}>
+                  {version}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Domain or type"
+              value={filters.domainOrType}
+              onChange={(event) => setFilter("domainOrType", event.target.value)}
+            >
+              <MenuItem value="">All domains and types</MenuItem>
+              {domainsAndTypes.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Button
+              size="small"
+              disabled={!filtersActive}
+              onClick={() => setFilters(EMPTY_DECISION_FILTERS)}
+            >
+              Clear filters
+            </Button>
+          </Box>
+        )}
 
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, pb: 1 }}>
-          Showing {filteredReports.length} of {reports.length} loaded decisions
-        </Typography>
+        {reports.length > 0 && (
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, pb: 1 }}>
+            Showing {filteredReports.length} of {reports.length} loaded decisions
+          </Typography>
+        )}
         <Divider />
 
-        {reports.length === 0 ? (
-          <Box sx={{ p: 4, textAlign: "center" }}>
-            <Typography variant="body2" color="text.secondary">
-              No {props.mode} decision evaluations reported for this org yet.
+        {!props.decisions && props.error ? (
+          <Box sx={{ p: 4, textAlign: "center" }} role="alert">
+            <Typography variant="body2" gutterBottom>
+              Decisions could not be loaded, so this list says nothing about what happened.
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              {props.error}
+            </Typography>
+            <Button variant="outlined" size="small" onClick={props.onRetry}>
+              Try again
+            </Button>
+          </Box>
+        ) : !props.decisions ? (
+          <Box sx={{ p: 4 }} aria-busy="true">
+            <LinearProgress sx={{ mb: 1.5 }} />
+            <Typography variant="body2" color="text.secondary" align="center">
+              Loading decisions…
             </Typography>
           </Box>
+        ) : reports.length === 0 ? (
+          (props.emptyGuide ?? (
+            <Box sx={{ p: 4, textAlign: "center" }}>
+              <Typography variant="body2" color="text.secondary">
+                No {props.mode} decision evaluations reported for this workspace yet.
+              </Typography>
+            </Box>
+          ))
         ) : filteredReports.length === 0 ? (
           <Box sx={{ p: 4, textAlign: "center" }}>
             <Typography variant="body2" color="text.secondary">
