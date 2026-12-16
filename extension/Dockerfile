@@ -31,6 +31,9 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
 
 FROM ${ALPINE_BASE}
 ARG IMAGE_VERSION=dev
+# Docker Desktop reads an extension's metadata only from com.docker.* labels,
+# a namespace hadolint reserves (DL3048), so the rule is waived here alone.
+# hadolint ignore=DL3048
 LABEL org.opencontainers.image.title="Decionis" \
     org.opencontainers.image.description="Execution authority for AI agents: live Decionis decision evaluations, verdicts, and offline Ed25519 verification of signed Decision Dossiers, inside Docker Desktop." \
     org.opencontainers.image.vendor="Decionis" \
