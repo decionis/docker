@@ -85,10 +85,15 @@ export function DemoPolicyPack(props: {
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={1.5}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
-          <Box>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          justifyContent="space-between"
+          alignItems={{ xs: "flex-start", sm: "center" }}
+          spacing={2}
+        >
+          <Box sx={{ minWidth: 0 }}>
             <Stack direction="row" spacing={1} alignItems="center">
-              <Typography variant="subtitle1" component="h2">
+              <Typography variant="h6" component="h2">
                 Try the Docker policy pack
               </Typography>
               {scenarios.length > 0 && (
@@ -103,6 +108,7 @@ export function DemoPolicyPack(props: {
           </Box>
           <Button
             variant="contained"
+            sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
             onClick={() => void run()}
             disabled={running || scenarios.length === 0}
           >
@@ -114,11 +120,22 @@ export function DemoPolicyPack(props: {
           </Button>
         </Stack>
 
-        {running && <LinearProgress variant="determinate" value={(results.length / scenarios.length) * 100} />}
+        {running && (
+          <LinearProgress
+            variant="determinate"
+            aria-label="Policy checks decided so far"
+            value={(results.length / scenarios.length) * 100}
+          />
+        )}
 
         <Stack direction="row" spacing={1}>
           {results.length > 0 && (
-            <Typography variant="caption" color="text.secondary" sx={{ alignSelf: "center" }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              role="status"
+              sx={{ alignSelf: "center" }}
+            >
               {results.length} of {scenarios.length} decided by Decionis
             </Typography>
           )}

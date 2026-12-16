@@ -332,10 +332,6 @@ export function App() {
 
         {firstRun && policyPack}
 
-        {connected && decisions && decisions.response.reports.length > 0 && (
-          <SummaryStrip summary={decisions.response.summary} mode={mode} />
-        )}
-
         {phase === "setting_up" && (
           <Card variant="outlined" sx={{ p: 4 }} aria-busy="true">
             <Typography variant="h6" component="h2" align="center" gutterBottom>
@@ -359,6 +355,11 @@ export function App() {
             onRetry={() => void refreshDecisions()}
             emptyGuide={
               firstRun ? <FirstRunGuide onOpenExternal={(url) => backend.openExternal(url)} /> : undefined
+            }
+            summary={
+              decisions && decisions.response.reports.length > 0 ? (
+                <SummaryStrip summary={decisions.response.summary} mode={mode} />
+              ) : undefined
             }
             mode={mode}
             onModeChange={setMode}

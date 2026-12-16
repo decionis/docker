@@ -45,12 +45,20 @@ function displayValue(value: unknown): string {
 }
 
 /** The table's time: day, month and minute; the details keep the full stamp. */
-/** Keeps Details and Record in reach when the table scrolls sideways. */
+/**
+ * Columns that give way on narrower windows, so the table fits Docker
+ * Desktop's extension pane without sideways scrolling at 900 px. Everything
+ * hidden here is in the decision details.
+ */
+const FROM_MD = { display: { xs: "none", md: "table-cell" } } as const;
+const FROM_LG = { display: { xs: "none", lg: "table-cell" } } as const;
+
+/** Below 900 px the table scrolls sideways; Details and Record stay pinned in reach. */
 const STICKY_ACTIONS = {
   whiteSpace: "nowrap",
-  position: "sticky",
+  position: { xs: "sticky", md: "static" },
   right: 0,
-  bgcolor: "background.paper",
+  bgcolor: { xs: "background.paper", md: "transparent" },
 } as const;
 
 function shortTime(value: string): string {
@@ -191,6 +199,8 @@ export function DecisionFeed(props: {
   onRetry: () => void;
   /** Shown instead of the bare empty message when this mode has no decisions. */
   emptyGuide?: ReactNode;
+  /** The counts for the view on screen, shown under the view control. */
+  summary?: ReactNode;
   mode: ReportMode;
   onModeChange: (mode: ReportMode) => void;
   onInspect: (dossierId: string) => void;
@@ -212,6 +222,10 @@ export function DecisionFeed(props: {
   );
   const domainsAndTypes = useMemo(() => domainOrTypeOptions(reports), [reports]);
   const filtersActive = Object.values(filters).some((value) => value !== "");
+  const [moreFilters, setMoreFilters] = useState(false);
+  // A filter in use is never hidden behind the toggle.
+  const showMoreFilters =
+    moreFilters || filters.executionAction !== "" || filters.policyVersion !== "" || filters.domainOrType !== "";
 
   function setFilter<Key extends keyof DecisionFilters>(key: Key, value: DecisionFilters[Key]) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -237,10 +251,15 @@ export function DecisionFeed(props: {
   return (
     <>
       <Card variant="outlined">
-        <Stack direction="row" alignItems="center" spacing={2} sx={{ p: 2, pb: 1 }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          alignItems={{ xs: "stretch", sm: "center" }}
+          spacing={2}
+          sx={{ p: 2, pb: 1 }}
+        >
           <Box sx={{ flex: 1 }}>
             <Typography variant="h6" component="h2">
-              Decision evaluations
+              Decisions
             </Typography>
             {props.lastUpdated && (
               <Typography variant="caption" color="text.secondary" aria-live="polite">
@@ -254,7 +273,7 @@ export function DecisionFeed(props: {
             label="View"
             value={props.mode}
             onChange={(event) => props.onModeChange(event.target.value as ReportMode)}
-            sx={{ width: 300 }}
+            sx={{ width: { xs: "100%", sm: 300 } }}
           >
             {REPORT_MODES.map((mode) => (
               <MenuItem key={mode} value={mode}>
@@ -264,23 +283,24 @@ export function DecisionFeed(props: {
           </TextField>
         </Stack>
 
+        {props.summary && <Box sx={{ px: 2, pt: 1, pb: 2 }}>{props.summary}</Box>}
+
         {reports.length > 0 && (
           <Box
             sx={{
               px: 2,
               pb: 1.5,
-              display: "grid",
-              gridTemplateColumns: "minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)) auto",
+              display: "flex",
+              flexWrap: "wrap",
               gap: 1,
               alignItems: "center",
-              "@media (max-width: 1000px)": {
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-              },
+              "& > .MuiTextField-root": { flex: "1 1 170px", minWidth: 0 },
+              "& > .MuiTextField-root:first-of-type": { flex: "2 1 240px" },
             }}
           >
             <TextField
               size="small"
-              label="Search decisions"
+              label="Search loaded decisions"
               placeholder="Type, reason, rule or ID"
               value={filters.search}
               onChange={(event) => setFilter("search", event.target.value)}
@@ -299,6 +319,36 @@ export function DecisionFeed(props: {
                 </MenuItem>
               ))}
             </TextField>
+            <Button
+              size="small"
+              aria-expanded={showMoreFilters}
+              aria-controls="more-decision-filters"
+              onClick={() => setMoreFilters((open) => !open)}
+            >
+              {showMoreFilters ? "Fewer filters" : "More filters"}
+            </Button>
+            <Button
+              size="small"
+              disabled={!filtersActive}
+              onClick={() => setFilters(EMPTY_DECISION_FILTERS)}
+            >
+              Clear filters
+            </Button>
+          </Box>
+        )}
+
+        {reports.length > 0 && showMoreFilters && (
+          <Box
+            id="more-decision-filters"
+            sx={{
+              px: 2,
+              pb: 1.5,
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 1,
+              "& > .MuiTextField-root": { flex: "1 1 170px", minWidth: 0 },
+            }}
+          >
             <TextField
               select
               size="small"
@@ -341,18 +391,16 @@ export function DecisionFeed(props: {
                 </MenuItem>
               ))}
             </TextField>
-            <Button
-              size="small"
-              disabled={!filtersActive}
-              onClick={() => setFilters(EMPTY_DECISION_FILTERS)}
-            >
-              Clear filters
-            </Button>
           </Box>
         )}
 
         {reports.length > 0 && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, pb: 1 }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            role="status"
+            sx={{ display: "block", px: 2, pb: 1 }}
+          >
             Showing {filteredReports.length} of {reports.length} loaded decisions
           </Typography>
         )}
@@ -392,16 +440,16 @@ export function DecisionFeed(props: {
             </Typography>
           </Box>
         ) : (
-          <TableContainer sx={{ maxHeight: 480 }}>
-            <Table stickyHeader size="small">
+          <TableContainer>
+            <Table size="small">
               <TableHead>
                 <TableRow>
                   <TableCell>Time</TableCell>
                   <TableCell>Action</TableCell>
                   <TableCell>Decision</TableCell>
-                  <TableCell>What happens</TableCell>
-                  <TableCell>Policy version</TableCell>
-                  <TableCell>Reason</TableCell>
+                  <TableCell sx={FROM_LG}>What happens</TableCell>
+                  <TableCell sx={FROM_MD}>Policy version</TableCell>
+                  <TableCell sx={FROM_LG}>Reason</TableCell>
                   <TableCell align="right" sx={{ ...STICKY_ACTIONS, zIndex: 3 }}>
                     Actions
                   </TableCell>
@@ -433,11 +481,13 @@ export function DecisionFeed(props: {
                     <TableCell>
                       <OutcomeChip outcome={report.outcome} mode={report.mode} />
                     </TableCell>
-                    <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    <TableCell sx={{ ...FROM_LG, whiteSpace: "nowrap" }}>
                       {displayValue(presentExecutionAction(report.execution_action))}
                     </TableCell>
-                    <TableCell sx={{ whiteSpace: "nowrap" }}>{displayValue(report.policy_version)}</TableCell>
-                    <TableCell sx={{ maxWidth: 260 }}>
+                    <TableCell sx={{ ...FROM_MD, whiteSpace: "nowrap" }}>
+                      {displayValue(report.policy_version)}
+                    </TableCell>
+                    <TableCell sx={{ ...FROM_LG, maxWidth: 260 }}>
                       <Typography variant="body2" noWrap title={report.reason}>
                         {displayValue(report.reason)}
                       </Typography>
