@@ -3,8 +3,8 @@
 #   docker build -f cmd/authority-proxy/Dockerfile .
 #
 # Bases pinned by digest per rules/security.rules.md Rule 1.1.
-ARG GO_BASE=golang:1.26-alpine@sha256:3889b425f035be855a72fb4755265311293b6d414521f0a519d819df32222d83
-ARG ALPINE_BASE=alpine:3.22@sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce
+ARG GO_BASE=golang:1.26-alpine@sha256:d34389256c71ba781b9caf896befc399bc5327885fe91de8d3edf449a6c04b2c
+ARG ALPINE_BASE=alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 
 FROM --platform=${BUILDPLATFORM} ${GO_BASE} AS build
 WORKDIR /src

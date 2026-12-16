@@ -2,10 +2,10 @@
 # Built from the repo root: docker build -f extension/Dockerfile .
 #
 # Bases pinned by digest per rules/security.rules.md Rule 1.1
-# (digest sweep 2026-08-18).
-ARG NODE_BASE=node:24-alpine@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43
-ARG GO_BASE=golang:1.26-alpine@sha256:3889b425f035be855a72fb4755265311293b6d414521f0a519d819df32222d83
-ARG ALPINE_BASE=alpine:3.22@sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce
+# (digest sweep 2026-12-16).
+ARG NODE_BASE=node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+ARG GO_BASE=golang:1.26-alpine@sha256:d34389256c71ba781b9caf896befc399bc5327885fe91de8d3edf449a6c04b2c
+ARG ALPINE_BASE=alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 
 # Build stages run on the build platform (no QEMU): the UI output is
 # platform-independent and the Go daemon cross-compiles via TARGETOS/TARGETARCH.
