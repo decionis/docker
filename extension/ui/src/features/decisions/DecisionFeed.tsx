@@ -31,6 +31,7 @@ import type {
   DecisionReport,
   DecisionsPayload,
 } from "../../services/BackendClient";
+import { shortTime as formatShortTime } from "../../services/TimeWords";
 import {
   domainOrTypeOptions,
   EMPTY_DECISION_FILTERS,
@@ -44,32 +45,28 @@ function displayValue(value: unknown): string {
   return String(value);
 }
 
-/** The table's time: day, month and minute; the details keep the full stamp. */
 /**
  * Columns that give way on narrower windows, so the table fits Docker
- * Desktop's extension pane without sideways scrolling at 900 px. Everything
- * hidden here is in the decision details.
+ * Desktop's extension pane. Everything hidden here is in the decision
+ * details. "What happens" is not a column: it restated the Decision chip.
  */
 const FROM_MD = { display: { xs: "none", md: "table-cell" } } as const;
 const FROM_LG = { display: { xs: "none", lg: "table-cell" } } as const;
 
-/** Below 900 px the table scrolls sideways; Details and Record stay pinned in reach. */
+/**
+ * Details and Record stay pinned to the right edge at every width, so the
+ * signed record is always in reach even when the table scrolls sideways.
+ */
 const STICKY_ACTIONS = {
   whiteSpace: "nowrap",
-  position: { xs: "sticky", md: "static" },
+  position: "sticky",
   right: 0,
-  bgcolor: { xs: "background.paper", md: "transparent" },
+  bgcolor: "background.paper",
 } as const;
 
+/** The table's time; the details and the tooltip keep the full stamp. */
 function shortTime(value: string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return displayValue(value);
-  return parsed.toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatShortTime(value) ?? displayValue(value);
 }
 
 function displayTime(value: string): string {
@@ -132,7 +129,10 @@ function DecisionDetails(props: {
                 <Box sx={{ gridColumn: "1 / -1" }}>
                   <OutcomeChip outcome={report.outcome} mode={report.mode} size="medium" />
                 </Box>
-                <DetailField label="What happens to the action" value={presentExecutionAction(report.execution_action)} />
+                <DetailField
+                  label="What happens to the action"
+                  value={presentExecutionAction(report.execution_action, report.mode)}
+                />
                 <DetailField
                   label="Recorded"
                   value={`${displayTime(report.created_at)} · ${presentMode(report.mode)}`}
@@ -210,6 +210,7 @@ export function DecisionFeed(props: {
   const [selectedReport, setSelectedReport] = useState<DecisionReport | null>(null);
 
   const reports = props.decisions?.response.reports ?? [];
+  const totalInView = props.decisions?.response.summary.total_evaluations ?? reports.length;
   const filteredReports = useMemo(() => filterDecisionReports(reports, filters), [reports, filters]);
   const outcomes = useMemo(() => uniqueReportValues(reports, (report) => report.outcome), [reports]);
   const executionActions = useMemo(
@@ -263,14 +264,14 @@ export function DecisionFeed(props: {
             </Typography>
             {props.lastUpdated && (
               <Typography variant="caption" color="text.secondary" aria-live="polite">
-                Updated {props.lastUpdated.toLocaleTimeString()}
+                Updated {formatShortTime(props.lastUpdated)}
               </Typography>
             )}
           </Box>
           <TextField
             select
             size="small"
-            label="View"
+            label="Show decisions recorded in"
             value={props.mode}
             onChange={(event) => props.onModeChange(event.target.value as ReportMode)}
             sx={{ width: { xs: "100%", sm: 300 } }}
@@ -359,7 +360,7 @@ export function DecisionFeed(props: {
               <MenuItem value="">Anything</MenuItem>
               {executionActions.map((action) => (
                 <MenuItem key={action} value={action}>
-                  {presentExecutionAction(action)}
+                  {presentExecutionAction(action, props.mode)}
                 </MenuItem>
               ))}
             </TextField>
@@ -401,7 +402,9 @@ export function DecisionFeed(props: {
             role="status"
             sx={{ display: "block", px: 2, pb: 1 }}
           >
-            Showing {filteredReports.length} of {reports.length} loaded decisions
+            Showing {filteredReports.length} of the latest {reports.length} decisions
+            {totalInView > reports.length ? ` (${totalInView.toLocaleString()} in this view)` : ""}.
+            Search and filters cover these.
           </Typography>
         )}
         <Divider />
@@ -447,9 +450,8 @@ export function DecisionFeed(props: {
                   <TableCell>Time</TableCell>
                   <TableCell>Action</TableCell>
                   <TableCell>Decision</TableCell>
-                  <TableCell sx={FROM_LG}>What happens</TableCell>
-                  <TableCell sx={FROM_MD}>Policy version</TableCell>
-                  <TableCell sx={FROM_LG}>Reason</TableCell>
+                  <TableCell sx={FROM_LG}>Policy version</TableCell>
+                  <TableCell sx={{ ...FROM_MD, width: "100%" }}>Reason</TableCell>
                   <TableCell align="right" sx={{ ...STICKY_ACTIONS, zIndex: 3 }}>
                     Actions
                   </TableCell>
@@ -478,12 +480,11 @@ export function DecisionFeed(props: {
                       <OutcomeChip outcome={report.outcome} mode={report.mode} />
                     </TableCell>
                     <TableCell sx={{ ...FROM_LG, whiteSpace: "nowrap" }}>
-                      {displayValue(presentExecutionAction(report.execution_action))}
-                    </TableCell>
-                    <TableCell sx={{ ...FROM_MD, whiteSpace: "nowrap" }}>
                       {displayValue(report.policy_version)}
                     </TableCell>
-                    <TableCell sx={{ ...FROM_LG, maxWidth: 260 }}>
+                    {/* The reason takes whatever width is left and truncates; the full
+                        text is in the tooltip and the details. */}
+                    <TableCell sx={{ ...FROM_MD, maxWidth: 0 }}>
                       <Typography variant="body2" noWrap title={report.reason}>
                         {displayValue(report.reason)}
                       </Typography>

@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box";
 import Chip from "@mui/material/Chip";
-import Paper from "@mui/material/Paper";
+import Divider from "@mui/material/Divider";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
@@ -52,8 +52,14 @@ export function orderPaths(paths: ShadowPath[]): ShadowPath[] {
   );
 }
 
+/** The paths Decionis does not read as ready to enforce, in display order. */
+export function notReadyPaths(report: ShadowReportPayload | null): ShadowPath[] {
+  if (!report) return [];
+  return orderPaths(report.paths).filter((path) => path.recommendation !== "CANDIDATE_FOR_ENFORCEMENT");
+}
+
 /**
- * Decionis's shadow report, path by path: which actions look ready to
+ * Decionis's shadow report, path by path, inside the Enforcement card: which actions look ready to
  * enforce, which need the policy reviewed first, and which need more
  * traffic. It reports; turning enforcement on stays the user's call.
  *
@@ -62,7 +68,12 @@ export function orderPaths(paths: ShadowPath[]): ShadowPath[] {
  * 10% not allowed and at most 20% near misses is a candidate; anything
  * else is a policy boundary to review.
  */
-export function ShadowReadiness(props: { report: ShadowReportPayload | null; error: string | null }) {
+export function ShadowReadiness(props: {
+  report: ShadowReportPayload | null;
+  error: string | null;
+  /** An unclaimed workspace: the reading still helps, but enforcing needs a claim first. */
+  provisional?: boolean;
+}) {
   if (props.error) {
     return (
       <Typography variant="body2" color="text.secondary">
@@ -73,14 +84,16 @@ export function ShadowReadiness(props: { report: ShadowReportPayload | null; err
   if (!props.report || props.report.paths.length === 0) return null;
   const { report } = props;
   return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
-      <Typography variant="h6" component="h2">
+    <Box>
+      <Divider sx={{ mb: 1.5 }} />
+      <Typography variant="subtitle1" component="h3">
         Ready to enforce?
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
         Decionis's reading of the last {report.window_days} days of shadow decisions (
         {report.shadow_evaluations.toLocaleString()} in all), one line per kind of action. It only
         reports: turning enforcement on stays your call.
+        {props.provisional ? " Enforcing needs a claimed workspace." : ""}
       </Typography>
       <Stack component="ul" spacing={1.25} sx={{ m: 0, p: 0, listStyle: "none" }}>
         {orderPaths(report.paths).map((path) => {
@@ -104,6 +117,6 @@ export function ShadowReadiness(props: { report: ShadowReportPayload | null; err
           );
         })}
       </Stack>
-    </Paper>
+    </Box>
   );
 }

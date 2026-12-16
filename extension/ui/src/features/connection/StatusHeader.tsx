@@ -28,6 +28,8 @@ const PHASE_CHIPS: Record<
 export function StatusHeader(props: {
   status: DaemonStatus | null;
   phase: ConnectionPhase;
+  /** False when the workspace is connected but its reads are failing. */
+  syncing: boolean;
   onOpenSettings: () => void;
   onRefresh: () => void;
   onOpenHelp: () => void;
@@ -47,7 +49,11 @@ export function StatusHeader(props: {
       <Box role="status" aria-live="polite">
         {phase === "connected" ? (
           <Tooltip title={`Workspace ${status?.org_id ?? ""} · ${status?.base_url ?? ""}`}>
-            <Chip color="success" label="Connected" size="small" tabIndex={0} />
+            <Chip
+              color={props.syncing ? "success" : "warning"}
+              label={props.syncing ? "Connected" : "Connected, not syncing"}
+              size="small"
+            />
           </Tooltip>
         ) : (
           <Chip label={PHASE_CHIPS[phase].label} color={PHASE_CHIPS[phase].color} size="small" />

@@ -53,9 +53,12 @@ export function ConnectionSettings(props: {
   open: boolean;
   backend: BackendClient;
   status: DaemonStatus | null;
+  /** The connected workspace has no owner yet. */
+  provisional: boolean;
   onClose: () => void;
   onChanged: (status: DaemonStatus) => void;
 }) {
+  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [enrollmentToken, setEnrollmentToken] = useState("");
@@ -142,6 +145,7 @@ export function ConnectionSettings(props: {
   };
 
   const disconnect = async () => {
+    setConfirmingDisconnect(false);
     setBusy(true);
     setError(null);
     try {
@@ -167,6 +171,22 @@ export function ConnectionSettings(props: {
             </Alert>
           )}
           {error && <Alert severity="error">{error}</Alert>}
+
+          {confirmingDisconnect && (
+            <Alert severity="warning">
+              {props.provisional
+                ? "This workspace is temporary and not claimed yet. An unclaimed workspace is lost if this extension is removed, so claim it first if you want to keep it."
+                : "The extension stops reading this workspace. Nothing in it is deleted, and you can sign in again at any time."}
+              <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                <Button size="small" variant="outlined" color="error" onClick={() => void disconnect()} disabled={busy}>
+                  Disconnect
+                </Button>
+                <Button size="small" color="inherit" onClick={() => setConfirmingDisconnect(false)}>
+                  Keep connected
+                </Button>
+              </Stack>
+            </Alert>
+          )}
 
           <Typography variant="body2" color="text.secondary">
             {connected
@@ -258,7 +278,7 @@ export function ConnectionSettings(props: {
       </DialogContent>
       <DialogActions>
         {connected && (
-          <Button color="error" onClick={() => void disconnect()} disabled={busy}>
+          <Button color="error" onClick={() => setConfirmingDisconnect(true)} disabled={busy || confirmingDisconnect}>
             Disconnect
           </Button>
         )}

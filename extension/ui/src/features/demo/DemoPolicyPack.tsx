@@ -7,7 +7,7 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { OutcomeChip } from "../../protocol/OutcomeChip";
 import { describeOutcome } from "../../protocol/VerdictLabels";
@@ -44,18 +44,34 @@ function outcomeChipEntries(counts: DemoCounts): Array<{ outcome: string; count:
 export function DemoPolicyPack(props: {
   backend: BackendClient;
   onCompleted: () => void | Promise<void>;
+  /**
+   * Show the three lanes before a run. On a first run they show what is
+   * about to be asked; once a workspace has traffic the pack is one line
+   * until it runs.
+   */
+  expanded: boolean;
 }) {
   const [scenarios, setScenarios] = useState<DemoScenario[]>([]);
+  const [scenariosError, setScenariosError] = useState<string | null>(null);
   const [results, setResults] = useState<DemoEvaluationResult[]>([]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadScenarios = useCallback(() => {
     props.backend
       .demoScenarios()
-      .then((payload) => setScenarios(payload.scenarios))
-      .catch(() => setScenarios([]));
+      .then((payload) => {
+        setScenarios(payload.scenarios);
+        setScenariosError(null);
+      })
+      .catch((raw) => {
+        setScenarios([]);
+        setScenariosError(errorWords(raw));
+      });
   }, [props.backend]);
+
+  useEffect(loadScenarios, [loadScenarios]);
+  const showLanes = scenarios.length > 0 && (props.expanded || running || results.length > 0);
 
   const byID = useMemo(() => new Map(results.map((result) => [result.scenario_id, result])), [results]);
   const counts = summarizeDemoResults(results);
@@ -92,32 +108,29 @@ export function DemoPolicyPack(props: {
           spacing={2}
         >
           <Box sx={{ minWidth: 0 }}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Typography variant="h6" component="h2">
-                Try the Docker policy pack
-              </Typography>
-              {scenarios.length > 0 && (
-                <Chip size="small" variant="outlined" label={`${scenarios.length} live checks`} />
-              )}
-            </Stack>
+            <Typography variant="h6" component="h2">
+              Try the Docker policy pack
+            </Typography>
             <Typography variant="caption" color="text.secondary">
-              Asks your workspace's policy about {scenarios.length || "ten"} fixed actions, in
-              shadow: Decionis decides each one and records it, nothing is stopped, and nothing
-              is run.
+              Runs {scenarios.length || "ten"} policy checks on fixed Docker actions, in shadow:
+              your workspace&apos;s policy decides each one and Decionis records it. Nothing is
+              stopped and nothing is run.
             </Typography>
           </Box>
-          <Button
-            variant="contained"
-            sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
-            onClick={() => void run()}
-            disabled={running || scenarios.length === 0}
-          >
-            {running
-              ? `Evaluating ${results.length + 1} of ${scenarios.length}`
-              : scenarios.length > 0
-                ? `Run ${scenarios.length} policy checks`
-                : "Policy checks unavailable"}
-          </Button>
+          {scenariosError === null && (
+            <Button
+              variant="contained"
+              sx={{ flexShrink: 0, whiteSpace: "nowrap" }}
+              onClick={() => void run()}
+              disabled={running || scenarios.length === 0}
+            >
+              {running
+                ? `Evaluating ${results.length + 1} of ${scenarios.length}`
+                : scenarios.length > 0
+                  ? `Run ${scenarios.length} policy checks`
+                  : "Policy checks unavailable"}
+            </Button>
+          )}
         </Stack>
 
         {running && (
@@ -141,10 +154,24 @@ export function DemoPolicyPack(props: {
           )}
         </Stack>
 
+        {scenariosError && (
+          <Alert
+            severity="warning"
+            action={
+              <Button size="small" color="inherit" onClick={loadScenarios}>
+                Try again
+              </Button>
+            }
+          >
+            The policy checks could not be loaded. {scenariosError}
+          </Alert>
+        )}
+
+        {showLanes && (
         <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems="stretch">
           {LANES.map((lane) => (
             <Paper key={lane.key} variant="outlined" sx={{ p: 1.25, flex: 1, minWidth: 0 }}>
-              <Typography variant="subtitle2" sx={{ mb: 0.75 }}>
+              <Typography variant="subtitle2" component="h3" sx={{ mb: 0.75 }}>
                 {lane.label}
               </Typography>
               <Stack spacing={0.65}>
@@ -175,6 +202,7 @@ export function DemoPolicyPack(props: {
             </Paper>
           ))}
         </Stack>
+        )}
 
         {results.length === scenarios.length && results.length > 0 && (
           <Alert severity="success">
