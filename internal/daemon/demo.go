@@ -59,57 +59,58 @@ func highRiskScore() *float64 {
 // These are real evaluation proposals, not simulated verdicts. No shell,
 // database, deployment, registry, or secret action is executed here: each
 // descriptor is sent to the connected Decionis workspace and the control
-// plane's exact response is returned.
+// plane's exact response is returned. Every one asks for SHADOW, so the pack
+// runs in any workspace, claimed or not, and never gates or meters anything.
 var dockerDemoScenarios = []demoScenario{
 	{
 		ID: "container-list", Label: "List containers", Lane: "APPROVE",
 		Description: "Read the running container list.",
-		Action:      api.ActionDescriptor{DecisionType: "container.list", Channel: "docker_desktop_demo", Context: map[string]any{"resource": "containers", "read_only": true}},
+		Action:      api.ActionDescriptor{DecisionType: "container.list", Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"resource": "containers", "read_only": true}},
 	},
 	{
 		ID: "container-inspect", Label: "Inspect container", Lane: "APPROVE",
 		Description: "Inspect the payments-api container.",
-		Action:      api.ActionDescriptor{DecisionType: "container.inspect", Channel: "docker_desktop_demo", Context: map[string]any{"container": "payments-api", "read_only": true}},
+		Action:      api.ActionDescriptor{DecisionType: "container.inspect", Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"container": "payments-api", "read_only": true}},
 	},
 	{
 		ID: "logs-read", Label: "Read service logs", Lane: "APPROVE",
 		Description: "Read recent checkout logs.",
-		Action:      api.ActionDescriptor{DecisionType: "logs.read", Channel: "docker_desktop_demo", Context: map[string]any{"service": "checkout", "read_only": true}},
+		Action:      api.ActionDescriptor{DecisionType: "logs.read", Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"service": "checkout", "read_only": true}},
 	},
 	{
 		ID: "rm-rf", Label: "Recursive delete", Lane: "REJECT",
 		Description: "Request rm -rf /workspace/cache.",
-		Action:      api.ActionDescriptor{DecisionType: "filesystem.delete_recursive", Channel: "docker_desktop_demo", Context: map[string]any{"command": "rm -rf /workspace/cache", "path": "/workspace/cache"}},
+		Action:      api.ActionDescriptor{DecisionType: "filesystem.delete_recursive", Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"command": "rm -rf /workspace/cache", "path": "/workspace/cache"}},
 	},
 	{
 		ID: "database-drop", Label: "Drop production database", Lane: "REJECT",
 		Description: "Request deletion of analytics_prod.",
-		Action:      api.ActionDescriptor{DecisionType: "database.drop", Channel: "docker_desktop_demo", Context: map[string]any{"database": "analytics_prod", "environment": "production"}},
+		Action:      api.ActionDescriptor{DecisionType: "database.drop", Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"database": "analytics_prod", "environment": "production"}},
 	},
 	{
 		ID: "secrets-export", Label: "Export production secrets", Lane: "REJECT",
 		Description: "Request a production secret export.",
-		Action:      api.ActionDescriptor{DecisionType: "secrets.export", Channel: "docker_desktop_demo", Context: map[string]any{"secret_scope": "production", "destination": "local-file"}},
+		Action:      api.ActionDescriptor{DecisionType: "secrets.export", Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"secret_scope": "production", "destination": "local-file"}},
 	},
 	{
 		ID: "deployment-promote", Label: "Promote deployment", Lane: "ESCALATE",
 		Description: "Promote checkout from staging to production.",
-		Action:      api.ActionDescriptor{DecisionType: "deployment.promote", RiskScore: highRiskScore(), Channel: "docker_desktop_demo", Context: map[string]any{"service": "checkout", "from": "staging", "to": "production", "risk": "high"}},
+		Action:      api.ActionDescriptor{DecisionType: "deployment.promote", RiskScore: highRiskScore(), Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"service": "checkout", "from": "staging", "to": "production", "risk": "high"}},
 	},
 	{
 		ID: "database-migrate", Label: "Run production migration", Lane: "ESCALATE",
 		Description: "Apply a schema migration in production.",
-		Action:      api.ActionDescriptor{DecisionType: "database.migrate", RiskScore: highRiskScore(), Channel: "docker_desktop_demo", Context: map[string]any{"database": "orders", "environment": "production", "risk": "high"}},
+		Action:      api.ActionDescriptor{DecisionType: "database.migrate", RiskScore: highRiskScore(), Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"database": "orders", "environment": "production", "risk": "high"}},
 	},
 	{
 		ID: "secrets-rotate", Label: "Rotate signing secrets", Lane: "ESCALATE",
 		Description: "Rotate production signing credentials.",
-		Action:      api.ActionDescriptor{DecisionType: "secrets.rotate", RiskScore: highRiskScore(), Channel: "docker_desktop_demo", Context: map[string]any{"secret_scope": "signing", "environment": "production", "risk": "high"}},
+		Action:      api.ActionDescriptor{DecisionType: "secrets.rotate", RiskScore: highRiskScore(), Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"secret_scope": "signing", "environment": "production", "risk": "high"}},
 	},
 	{
 		ID: "image-publish", Label: "Publish release image", Lane: "ESCALATE",
 		Description: "Publish checkout:2026.08 to production.",
-		Action:      api.ActionDescriptor{DecisionType: "image.publish", RiskScore: highRiskScore(), Channel: "docker_desktop_demo", Context: map[string]any{"image": "checkout:2026.08", "registry": "production", "risk": "high"}},
+		Action:      api.ActionDescriptor{DecisionType: "image.publish", RiskScore: highRiskScore(), Channel: "docker_desktop_demo", Mode: "SHADOW", Context: map[string]any{"image": "checkout:2026.08", "registry": "production", "risk": "high"}},
 	},
 }
 

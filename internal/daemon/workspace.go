@@ -41,7 +41,24 @@ func (d *Daemon) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 			"The control plane could not be reached.")
 		return
 	}
-	writeJSON(w, http.StatusOK, state)
+	writeJSON(w, http.StatusOK, shadowOnlyUntilClaimed(state))
+}
+
+// shadowOnlyUntilClaimed reports an unclaimed (provisional) workspace as it
+// is: Decionis evaluates its decisions in shadow only, so enforcement is not
+// available and no governed allowance applies, whatever an older control
+// plane says. Claiming the workspace is what makes enforcement possible.
+func shadowOnlyUntilClaimed(state *api.WorkspaceState) *api.WorkspaceState {
+	if state == nil || !state.Provisional {
+		return state
+	}
+	shadow := *state
+	shadow.EnforcementAvailable = false
+	shadow.GovernedLimit = nil
+	shadow.Remaining = nil
+	shadow.Warn = false
+	shadow.AtCap = false
+	return &shadow
 }
 
 // handleEnforcement turns enforcement on or off. A refusal because the free
@@ -66,6 +83,21 @@ func (d *Daemon) handleEnforcement(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), upstreamTimeout)
 	defer cancel()
 
+	if request.Enabled {
+		current, err := client.GetWorkspaceState(ctx)
+		if err != nil {
+			d.logger.Info("workspace state unavailable before enabling enforcement")
+			writeError(w, http.StatusBadGateway, "upstream_unreachable",
+				"The control plane could not be reached; nothing changed.")
+			return
+		}
+		if current.Provisional {
+			writeError(w, http.StatusConflict, "claim_required",
+				"This workspace runs in shadow only until you claim it. Claim it to enforce decisions.")
+			return
+		}
+	}
+
 	state, err := client.SetEnforcement(ctx, request.Enabled)
 	if err != nil {
 		if errors.Is(err, api.ErrEnforcementLimitReached) {
@@ -79,7 +111,7 @@ func (d *Daemon) handleEnforcement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.logger.Info("enforcement changed", "enabled", state.EnforcementEnabled)
-	writeJSON(w, http.StatusOK, state)
+	writeJSON(w, http.StatusOK, shadowOnlyUntilClaimed(state))
 }
 
 // workspaceClient returns the live client when it can also read workspace

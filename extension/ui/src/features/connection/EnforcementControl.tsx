@@ -1,7 +1,13 @@
+import { errorWords } from "../../services/ErrorWords";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
@@ -18,6 +24,10 @@ import { BackendClient, BackendError, type WorkspaceState } from "../../services
  * refusing real actions, so it is a deliberate click — and the free
  * allowance it draws on is shown next to it rather than discovered when it
  * runs out.
+ *
+ * An unclaimed (provisional) workspace runs in shadow only: Decionis does
+ * not enforce for a workspace nobody owns. The switch stays off and says
+ * so, and claiming the workspace is the way forward.
  */
 export function EnforcementControl(props: {
   backend: BackendClient;
@@ -27,10 +37,12 @@ export function EnforcementControl(props: {
   const [busy, setBusy] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const { workspace } = props;
+  const shadowOnly = workspace.provisional && !workspace.enforcement_enabled;
   const limit = workspace.governed_limit;
-  const metered = limit !== null;
+  const metered = limit !== null && !workspace.provisional;
   const used = workspace.governed_used;
 
   const claim = async () => {
@@ -42,7 +54,7 @@ export function EnforcementControl(props: {
       setClaiming(true);
     } catch (raw) {
       setError(
-        raw instanceof BackendError ? raw.message : "The Decionis daemon is not reachable.",
+        errorWords(raw),
       );
     } finally {
       setBusy(false);
@@ -55,13 +67,16 @@ export function EnforcementControl(props: {
     try {
       props.onChanged(await props.backend.setEnforcement(enabled));
     } catch (raw) {
-      if (raw instanceof BackendError && raw.code === "governed_limit_reached") {
+      if (
+        raw instanceof BackendError &&
+        (raw.code === "governed_limit_reached" || raw.code === "claim_required")
+      ) {
         setError(raw.message);
-        // Re-read so the allowance shown matches what the plane just said.
+        // Re-read so the state shown matches what the plane just said.
         props.backend.workspace().then(props.onChanged).catch(() => {});
       } else {
         setError(
-          raw instanceof BackendError ? raw.message : "The Decionis daemon is not reachable.",
+          errorWords(raw),
         );
       }
     } finally {
@@ -75,8 +90,16 @@ export function EnforcementControl(props: {
         control={
           <Checkbox
             checked={workspace.enforcement_enabled}
-            disabled={busy || (!workspace.enforcement_available && !workspace.enforcement_enabled)}
-            onChange={(event) => void toggle(event.target.checked)}
+            disabled={
+              busy ||
+              shadowOnly ||
+              (!workspace.enforcement_available && !workspace.enforcement_enabled)
+            }
+            onChange={(event) =>
+              // Turning enforcement on changes what agents can do, so it is
+              // confirmed with its consequences named; turning it off is not.
+              event.target.checked ? setConfirming(true) : void toggle(false)
+            }
           />
         }
         label={
@@ -85,7 +108,9 @@ export function EnforcementControl(props: {
             <Typography variant="caption" color="text.secondary">
               {workspace.enforcement_enabled
                 ? "Decionis is gating governed actions in this workspace."
-                : "Shadow mode: decisions are recorded and nothing is gated."}
+                : shadowOnly
+                  ? "Shadow only until you claim this workspace: decisions are recorded and nothing is gated."
+                  : "Shadow mode: decisions are recorded and nothing is gated."}
             </Typography>
           </Box>
         }
@@ -104,7 +129,7 @@ export function EnforcementControl(props: {
         >
           {claiming
             ? "Finish claiming in your browser, then return here."
-            : "This workspace is temporary — it has no owner, keeps the free allowance, and is lost if this extension is removed. Claim it to keep it."}
+            : "This workspace is temporary: it has no owner, runs in shadow only, and is lost if this extension is removed. Claim it to keep it and to turn on enforcement."}
         </Alert>
       )}
 
@@ -148,6 +173,39 @@ export function EnforcementControl(props: {
       )}
 
       {error && <Alert severity="error">{error}</Alert>}
+
+      <Dialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        aria-labelledby="enforcement-confirm-title"
+      >
+        <DialogTitle id="enforcement-confirm-title">Turn on enforcement?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Decionis&apos;s decisions start to take effect in this workspace. Actions its policy
+            stops will not run, and actions that need a person will wait until someone approves
+            them. Agents that send their actions through Decionis are stopped or held to match.
+          </DialogContentText>
+          <DialogContentText sx={{ mt: 1.5 }}>
+            You can turn enforcement off here at any time. Decisions keep being recorded either
+            way.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirming(false)} autoFocus>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              setConfirming(false);
+              void toggle(true);
+            }}
+          >
+            Turn on enforcement
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Stack>
   );
 }

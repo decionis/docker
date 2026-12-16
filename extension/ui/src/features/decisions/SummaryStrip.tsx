@@ -1,25 +1,29 @@
-import Card from "@mui/material/Card";
-import Stack from "@mui/material/Stack";
+import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import type { ReactNode } from "react";
 
+import { describeOutcome } from "../../protocol/VerdictLabels";
 import type { DecisionSummary } from "../../services/BackendClient";
 
-function Stat(props: { label: string; value: ReactNode; detail?: string }) {
+function Figure(props: { label: string; value: number; detail?: string }) {
   return (
-    <Card variant="outlined" sx={{ px: 2, py: 1, minWidth: 120 }}>
-      <Typography variant="h4" sx={{ fontVariantNumeric: "tabular-nums" }}>
-        {props.value}
-      </Typography>
-      <Typography variant="caption" color="text.secondary">
+    // dt before dd for a valid description list; CSS order puts the number first.
+    <Box component="div" sx={{ minWidth: 0 }}>
+      <Typography component="dt" variant="body2" color="text.secondary" sx={{ order: 2 }}>
         {props.label}
+        {props.detail && (
+          <Box component="span" sx={{ display: "block", fontSize: "0.85em" }}>
+            {props.detail}
+          </Box>
+        )}
       </Typography>
-      {props.detail && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-          {props.detail}
-        </Typography>
-      )}
-    </Card>
+      <Typography
+        component="dd"
+        variant="h5"
+        sx={{ m: 0, fontVariantNumeric: "tabular-nums", order: 1 }}
+      >
+        {props.value.toLocaleString()}
+      </Typography>
+    </Box>
   );
 }
 
@@ -31,34 +35,47 @@ export function formatSummaryRate(rate: number | null | undefined): string {
   }).format(rate);
 }
 
-function optionalCount(count: number | null | undefined): number | string {
-  return count === null || count === undefined ? "—" : count;
-}
-
 /**
- * Counts straight from the published report summary — the labels reuse the
- * summary's own field vocabulary (would approve / block / escalate, review
- * required), never repo-local synonyms.
+ * Four counts straight from the published report summary, in the plain words
+ * of the vocabulary module for the view on screen ("Would be stopped" for
+ * shadow, "Stopped" for enforced). Escalations and reviews both wait for a
+ * person, so they share one count.
+ *
+ * The protocol's near_miss_count is its non-approve count under another
+ * name, so it is not shown: it would repeat the stopped and waiting counts.
  */
-export function SummaryStrip(props: { summary: DecisionSummary }) {
+export function SummaryStrip(props: { summary: DecisionSummary; mode: string }) {
   const { summary } = props;
+  const words = (outcome: string) => describeOutcome(outcome, props.mode).words;
+  const waiting = summary.would_escalate_count + summary.review_required_count;
+  const gaps = summary.policy_mismatch_count;
   return (
-    <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-      <Stat label="Evaluations" value={summary.total_evaluations} />
-      <Stat label="Would approve" value={summary.would_approve_count} />
-      <Stat label="Would block" value={summary.would_block_count} />
-      <Stat label="Would escalate" value={summary.would_escalate_count} />
-      <Stat label="Review required" value={summary.review_required_count} />
-      <Stat
-        label="Policy mismatches"
-        value={optionalCount(summary.policy_mismatch_count)}
-        detail={`${formatSummaryRate(summary.policy_mismatch_rate)} of evaluations`}
-      />
-      <Stat
-        label="Near misses"
-        value={optionalCount(summary.near_miss_count)}
-        detail={`${formatSummaryRate(summary.near_miss_rate)} of evaluations`}
-      />
-    </Stack>
+    <Box>
+      <Box
+        component="dl"
+        sx={{
+          m: 0,
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+          columnGap: 3,
+          rowGap: 1.5,
+          "& > div": { display: "flex", flexDirection: "column" },
+        }}
+      >
+        <Figure label="Decisions" value={summary.total_evaluations} />
+        <Figure label={words("APPROVE")} value={summary.would_approve_count} />
+        <Figure
+          label={words("ESCALATE")}
+          value={waiting}
+          detail={summary.review_required_count > 0 ? `${summary.review_required_count} of them for review` : undefined}
+        />
+        <Figure label={words("REJECT")} value={summary.would_block_count} />
+      </Box>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+        {gaps === null || gaps === undefined
+          ? "Policy gaps: not reported by this workspace."
+          : `Policy gaps: ${gaps.toLocaleString()} (${formatSummaryRate(summary.policy_mismatch_rate)} of decisions) matched no policy rule or were caught by a policy guard.`}
+      </Typography>
+    </Box>
   );
 }

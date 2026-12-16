@@ -1,5 +1,5 @@
-import RefreshIcon from "@mui/icons-material/Refresh";
-import SettingsIcon from "@mui/icons-material/Settings";
+import { Refresh as RefreshIcon } from "@mui/icons-material";
+import { Settings as SettingsIcon } from "@mui/icons-material";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
@@ -9,31 +9,45 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 
 import type { DaemonStatus } from "../../services/BackendClient";
+import type { ConnectionPhase } from "../../services/ConnectionPhase";
+
+const PHASE_CHIPS: Record<
+  Exclude<ConnectionPhase, "connected">,
+  { label: string; color: "default" | "error" | "info" }
+> = {
+  checking: { label: "Checking…", color: "default" },
+  unreachable: { label: "Backend not responding", color: "error" },
+  setting_up: { label: "Setting up…", color: "info" },
+  not_connected: { label: "Not connected", color: "default" },
+};
 
 export function StatusHeader(props: {
   status: DaemonStatus | null;
+  phase: ConnectionPhase;
   onOpenSettings: () => void;
   onRefresh: () => void;
 }) {
-  const { status } = props;
-  const connected = Boolean(status?.connected);
+  const { status, phase } = props;
 
   return (
     <Stack direction="row" alignItems="center" spacing={2}>
       <Box sx={{ flex: 1 }}>
-        <Typography variant="h3">Decionis</Typography>
+        <Typography variant="h3" component="h1">
+          Decionis
+        </Typography>
         <Typography variant="body2" color="text.secondary">
-          Execution authority for AI agents — decisions, verdicts, and signed Decision Dossiers.
+          Decides what your AI agents may do before they act, and keeps a signed record of each decision.
         </Typography>
       </Box>
-      {connected ? (
-        <Tooltip title={`Org ${status?.org_id ?? ""} · ${status?.base_url ?? ""}`}>
-          <Chip color="success" label="Connected" size="small" />
-        </Tooltip>
-      ) : (
-        <Chip label="Not connected" size="small" />
-      )}
-      {status?.last_error && <Chip color="warning" size="small" label={status.last_error} />}
+      <Box role="status" aria-live="polite">
+        {phase === "connected" ? (
+          <Tooltip title={`Workspace ${status?.org_id ?? ""} · ${status?.base_url ?? ""}`}>
+            <Chip color="success" label="Connected" size="small" tabIndex={0} />
+          </Tooltip>
+        ) : (
+          <Chip label={PHASE_CHIPS[phase].label} color={PHASE_CHIPS[phase].color} size="small" />
+        )}
+      </Box>
       <Tooltip title="Refresh">
         <IconButton onClick={props.onRefresh} size="small" aria-label="Refresh">
           <RefreshIcon fontSize="small" />
