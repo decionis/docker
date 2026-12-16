@@ -5,7 +5,8 @@
 
   Link sweep 2026-08-18 (publish-day re-sweep, same day; re-sweep on the
   0.9.0 publish day):
-    - https://decionis.com/docs/protocol-mcp -> HTTP 200
+    - https://decionis.com/docs/protocol-mcp -> HTTP 200 (2026-12-17: now
+      redirects to https://decionis.ai/mcp, HTTP 200; linked directly)
     - https://www.npmjs.com/package/@decionis/mcp -> verified via npm registry
       API (`npm view @decionis/mcp`; npmjs.com returns 403 to non-browser
       fetches)
@@ -111,6 +112,6 @@ No credentials are required.
 
 ## Support & license
 
-- Documentation: https://decionis.com/docs/protocol-mcp
+- Documentation: https://decionis.ai/mcp
 - Issues: https://github.com/decionis/docker/issues
 - License: Apache-2.0
