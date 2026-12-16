@@ -1,3 +1,4 @@
+import { HelpOutline as HelpIcon } from "@mui/icons-material";
 import { Refresh as RefreshIcon } from "@mui/icons-material";
 import { Settings as SettingsIcon } from "@mui/icons-material";
 import Box from "@mui/material/Box";
@@ -10,6 +11,9 @@ import Typography from "@mui/material/Typography";
 
 import type { DaemonStatus } from "../../services/BackendClient";
 import type { ConnectionPhase } from "../../services/ConnectionPhase";
+
+/** The extension's own guide: first run, shadow and enforcement, troubleshooting. */
+export const HELP_URL = "https://github.com/decionis/docker/blob/master/extension/overview.md";
 
 const PHASE_CHIPS: Record<
   Exclude<ConnectionPhase, "connected">,
@@ -26,6 +30,7 @@ export function StatusHeader(props: {
   phase: ConnectionPhase;
   onOpenSettings: () => void;
   onRefresh: () => void;
+  onOpenHelp: () => void;
 }) {
   const { status, phase } = props;
 
@@ -48,6 +53,11 @@ export function StatusHeader(props: {
           <Chip label={PHASE_CHIPS[phase].label} color={PHASE_CHIPS[phase].color} size="small" />
         )}
       </Box>
+      <Tooltip title="Help: first run, shadow and enforcement, troubleshooting">
+        <IconButton onClick={props.onOpenHelp} size="small" aria-label="Help">
+          <HelpIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
       <Tooltip title="Refresh">
         <IconButton onClick={props.onRefresh} size="small" aria-label="Refresh">
           <RefreshIcon fontSize="small" />

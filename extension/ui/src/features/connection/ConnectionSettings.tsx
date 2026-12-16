@@ -158,7 +158,7 @@ export function ConnectionSettings(props: {
 
   return (
     <Dialog open={props.open} onClose={props.onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Connect to Decionis</DialogTitle>
+      <DialogTitle>{connected ? "Decionis connection" : "Connect to Decionis"}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           {connected && (
@@ -169,9 +169,10 @@ export function ConnectionSettings(props: {
           {error && <Alert severity="error">{error}</Alert>}
 
           <Typography variant="body2" color="text.secondary">
-            Sign in with your browser. Decionis creates your workspace the first time you sign in,
-            and Docker Desktop connects on its own. Only the extension's backend holds the
-            credential.
+            {connected
+              ? "To use a different workspace, sign in with your browser; Docker Desktop switches on its own."
+              : "Sign in with your browser. Decionis creates your workspace the first time you sign in, and Docker Desktop connects on its own."}{" "}
+            Only the extension&apos;s backend holds the credential.
           </Typography>
           {waitingBrowser ? (
             <Stack direction="row" spacing={1.5} alignItems="center">

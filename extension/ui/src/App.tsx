@@ -9,7 +9,7 @@ import Typography from "@mui/material/Typography";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ConnectionSettings } from "./features/connection/ConnectionSettings";
-import { StatusHeader } from "./features/connection/StatusHeader";
+import { HELP_URL, StatusHeader } from "./features/connection/StatusHeader";
 import { DecisionFeed } from "./features/decisions/DecisionFeed";
 import { SummaryStrip } from "./features/decisions/SummaryStrip";
 import { DossierInspector } from "./features/dossiers/DossierInspector";
@@ -250,6 +250,7 @@ export function App() {
           status={status}
           phase={phase}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenHelp={() => backend.openExternal(HELP_URL)}
           onRefresh={() => {
             void refreshStatus();
             if (status?.connected) void refreshDecisions();

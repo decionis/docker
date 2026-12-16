@@ -120,16 +120,21 @@ export function EnforcementControl(props: {
         <Alert
           severity="info"
           action={
-            claiming ? undefined : (
-              <Button size="small" onClick={() => void claim()} disabled={busy}>
-                Claim workspace
-              </Button>
-            )
+            <Button size="small" onClick={() => void claim()} disabled={busy}>
+              {claiming ? "Open the browser again" : "Claim workspace"}
+            </Button>
           }
         >
           {claiming
-            ? "Finish claiming in your browser, then return here."
+            ? "Finish claiming in your browser. This page notices on its own when you are done."
             : "This workspace is temporary: it has no owner, runs in shadow only, and is lost if this extension is removed. Claim it to keep it and to turn on enforcement."}
+        </Alert>
+      )}
+
+      {claiming && !workspace.provisional && (
+        <Alert severity="success" onClose={() => setClaiming(false)}>
+          Workspace claimed. It belongs to your Decionis account now, with every decision already
+          recorded in it, and enforcement is available.
         </Alert>
       )}
 

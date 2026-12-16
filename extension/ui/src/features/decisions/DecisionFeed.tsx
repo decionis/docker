@@ -457,19 +457,15 @@ export function DecisionFeed(props: {
               </TableHead>
               <TableBody>
                 {filteredReports.map((report) => (
+                  // A click anywhere on the row opens the details. Keyboard and
+                  // screen-reader users reach the same view through the row's
+                  // own Details button, so the row itself is not a focus stop
+                  // wrapped around other buttons.
                   <TableRow
                     key={report.evaluation_id}
                     hover
-                    tabIndex={0}
-                    aria-label={`View details for decision ${report.evaluation_id}`}
                     sx={{ cursor: "pointer" }}
                     onClick={() => setSelectedReport(report)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        setSelectedReport(report);
-                      }
-                    }}
                   >
                     <TableCell
                       sx={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}
