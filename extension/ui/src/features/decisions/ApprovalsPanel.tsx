@@ -67,10 +67,12 @@ export function ApprovalsPanel(props: {
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: real.length > 0 ? 1 : 0 }}>
-        <Typography variant="subtitle2" component="h2">
+        <Typography variant="h6" component="h2">
           Awaiting review
         </Typography>
-        {real.length > 0 && <Chip size="small" label={real.length} color="warning" />}
+        {real.length > 0 && (
+          <Chip size="small" label={real.length} color="warning" aria-label={`${real.length} waiting`} />
+        )}
       </Stack>
 
       {real.length === 0 ? (

@@ -19,37 +19,47 @@ function summary(overrides: Partial<DecisionSummary> = {}): DecisionSummary {
   };
 }
 
-describe("decision summary drift visibility", () => {
-  it("renders backend mismatch and near-miss counts and rates as percentages", () => {
+describe("decision summary", () => {
+  it("shows four counts, with escalations and reviews waiting together", () => {
+    const html = renderToStaticMarkup(
+      createElement(SummaryStrip, { mode: "ENFORCEMENT", summary: summary() }),
+    );
+    expect(html).toContain("Decisions");
+    expect(html).toContain("Runs");
+    expect(html).toContain("Waits for a person");
+    expect(html).toContain("1 of them for review");
+    expect(html).toContain("Stopped");
+    expect(html).not.toContain("Near miss");
+  });
+
+  it("uses the shadow words in the shadow view", () => {
+    const html = renderToStaticMarkup(createElement(SummaryStrip, { mode: "SHADOW", summary: summary() }));
+    expect(html).toContain("Would run");
+    expect(html).toContain("Would be stopped");
+  });
+
+  it("renders policy gaps as a count and a percentage", () => {
     const html = renderToStaticMarkup(
       createElement(SummaryStrip, {
         mode: "ENFORCEMENT",
-        summary: summary({
-          policy_mismatch_count: 2,
-          policy_mismatch_rate: 0.25,
-          near_miss_count: 1,
-          near_miss_rate: 0.125,
-        }),
+        summary: summary({ policy_mismatch_count: 2, policy_mismatch_rate: 0.25 }),
       }),
     );
-
-    expect(html).toContain("Policy mismatches");
-    expect(html).toContain("25% of decisions");
-    expect(html).toContain("Near misses");
-    expect(html).toContain("12.5% of decisions");
+    expect(html).toContain("Policy gaps: 2 (25% of decisions)");
   });
 
-  it("distinguishes a returned zero rate from an absent rate", () => {
+  it("distinguishes a returned zero from an absent count", () => {
     expect(formatSummaryRate(0)).toBe("0%");
     expect(formatSummaryRate(undefined)).toBe("—");
 
-    const html = renderToStaticMarkup(
+    const zero = renderToStaticMarkup(
       createElement(SummaryStrip, {
         mode: "ENFORCEMENT",
         summary: summary({ policy_mismatch_count: 0, policy_mismatch_rate: 0 }),
       }),
     );
-    expect(html).toContain("0% of decisions");
-    expect(html).toContain("— of decisions");
+    expect(zero).toContain("Policy gaps: 0 (0% of decisions)");
+    const absent = renderToStaticMarkup(createElement(SummaryStrip, { mode: "ENFORCEMENT", summary: summary() }));
+    expect(absent).toContain("not reported");
   });
 });
