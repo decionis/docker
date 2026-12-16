@@ -1,6 +1,8 @@
 package canonicaljson
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"testing"
@@ -48,5 +50,60 @@ func TestStringifyRejectsUndeclaredTypes(t *testing.T) {
 	}
 	if _, err := Stringify(map[string]any{"n": 1}); err == nil {
 		t.Fatal("int must be rejected — numbers must arrive as json.Number via Decode")
+	}
+}
+
+// TestConformanceCanonicalization runs every case of the Decision Dossier v1
+// canonicalization corpus (decionis/agent-safe-pipeline,
+// conformance/dossier/canonicalization.json, copied into testdata) under both
+// profiles: the exact canonical bytes and digest, or the refusal code.
+func TestConformanceCanonicalization(t *testing.T) {
+	raw, err := os.ReadFile("testdata/conformance-canonicalization.json")
+	if err != nil {
+		t.Fatalf("read corpus: %v", err)
+	}
+	var corpus struct {
+		Cases []struct {
+			Name   string `json:"name"`
+			Input  string `json:"input"`
+			Expect map[string]struct {
+				CanonicalJSON *string `json:"canonical_json"`
+				SHA256        string  `json:"sha256"`
+				Refused       string  `json:"refused"`
+			} `json:"expect"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &corpus); err != nil {
+		t.Fatalf("decode corpus: %v", err)
+	}
+	if len(corpus.Cases) == 0 {
+		t.Fatal("corpus has no cases")
+	}
+	for _, c := range corpus.Cases {
+		value, err := Decode([]byte(c.Input))
+		if err != nil {
+			t.Fatalf("%s: decode: %v", c.Name, err)
+		}
+		for profileName, expect := range c.Expect {
+			got, err := StringifyProfile(value, Profile(profileName))
+			if expect.Refused != "" {
+				code, refused := IsRefused(err)
+				if !refused || code != expect.Refused {
+					t.Errorf("%s under %s: want refusal %s, got %q, %v", c.Name, profileName, expect.Refused, got, err)
+				}
+				continue
+			}
+			if err != nil {
+				t.Errorf("%s under %s: %v", c.Name, profileName, err)
+				continue
+			}
+			if expect.CanonicalJSON == nil || got != *expect.CanonicalJSON {
+				t.Errorf("%s under %s:\n got  %s\n want %s", c.Name, profileName, got, *expect.CanonicalJSON)
+			}
+			digest := sha256.Sum256([]byte(got))
+			if hex.EncodeToString(digest[:]) != expect.SHA256 {
+				t.Errorf("%s under %s: sha256 mismatch", c.Name, profileName)
+			}
+		}
 	}
 }

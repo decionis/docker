@@ -4,6 +4,9 @@ import {
   EXECUTION_ACTIONS,
   PROTOCOL_OUTCOMES,
   REPORT_MODES,
+  describeOutcome,
+  presentExecutionAction,
+  presentMode,
   presentOutcome,
 } from "../src/protocol/VerdictLabels";
 import enums from "./fixtures/ProtocolEnums.json";
@@ -34,5 +37,44 @@ describe("VerdictLabels drift gate", () => {
     const presentation = presentOutcome("FUTURE_OUTCOME");
     expect(presentation.label).toBe("FUTURE_OUTCOME");
     expect(presentation.tone).toBe("info");
+  });
+});
+
+describe("plain words for outcomes", () => {
+  it("gives every known outcome plain words, a shadow form and a wire verdict", () => {
+    for (const outcome of enums.outcomes) {
+      const presentation = presentOutcome(outcome);
+      expect(presentation.plain).not.toBe(outcome);
+      expect(presentation.shadowPlain.startsWith("Would ")).toBe(true);
+      expect(["ALLOW", "ESCALATE", "BLOCK"]).toContain(presentation.verdict);
+    }
+  });
+
+  it("maps the protocol's outcomes onto the three wire verdicts", () => {
+    expect(describeOutcome("APPROVE", "ENFORCEMENT")).toMatchObject({ words: "Runs", verdict: "ALLOW" });
+    expect(describeOutcome("REJECT", "ENFORCEMENT")).toMatchObject({ words: "Stopped", verdict: "BLOCK" });
+    expect(describeOutcome("ESCALATE", "ENFORCEMENT")).toMatchObject({
+      words: "Waits for a person",
+      verdict: "ESCALATE",
+    });
+    expect(describeOutcome("REVIEW", "ENFORCEMENT").verdict).toBe("ESCALATE");
+  });
+
+  it("uses the would form for a decision recorded in shadow", () => {
+    expect(describeOutcome("REJECT", "SHADOW").words).toBe("Would be stopped");
+  });
+
+  it("keeps the returned value and guesses no verdict for an unknown outcome", () => {
+    expect(describeOutcome("FUTURE_OUTCOME", "SHADOW")).toMatchObject({
+      words: "FUTURE_OUTCOME",
+      verdict: null,
+      raw: "FUTURE_OUTCOME",
+    });
+  });
+
+  it("gives every execution action and mode plain words", () => {
+    for (const action of enums.execution_actions) expect(presentExecutionAction(action)).not.toBe(action);
+    for (const mode of enums.modes) expect(presentMode(mode)).not.toBe(mode);
+    expect(presentExecutionAction("FUTURE")).toBe("FUTURE");
   });
 });

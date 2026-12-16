@@ -85,7 +85,10 @@ banned (verify-then-claim).
   vocabulary the layer it fronts actually returns. UI and CLI verdict labels
   derive from one mapping module with a drift gate against the protocol schema
   enums; marketing narrative vocabulary never leaks into rendered decision
-  data.
+  data. The UI may lead with plain words ("Runs", "Waits for a person",
+  "Stopped") so long as the same mapping module produces them, the wire
+  verdict (ALLOW, ESCALATE, BLOCK) is shown beside them, and the exact
+  returned value stays in the decision's details and in its accessible name.
 
 ## 3. Freshness engines
 

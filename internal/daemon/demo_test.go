@@ -23,6 +23,9 @@ func TestDockerDemoScenariosCoverTenFixedPolicyChecks(t *testing.T) {
 		if scenario.Action.Channel != "docker_desktop_demo" {
 			t.Fatalf("scenario %q must be attributable to the Docker demo", scenario.ID)
 		}
+		if scenario.Action.Mode != "SHADOW" {
+			t.Fatalf("scenario %q must ask for SHADOW so it never gates or meters anything", scenario.ID)
+		}
 	}
 	if lanes["APPROVE"] != 3 || lanes["REJECT"] != 3 || lanes["ESCALATE"] != 4 {
 		t.Fatalf("unexpected lane distribution: %#v", lanes)

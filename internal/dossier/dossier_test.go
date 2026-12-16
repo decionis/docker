@@ -1,73 +1,46 @@
 package dossier
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/decionis/docker/internal/canonicaljson"
 )
 
+// loadFixture reads the conformance corpus's "allow" vector: a version 2.1
+// bundle that signs the portable artifact, the inputs snapshot, the linked-data
+// document and the execution binding, with the key set that verifies it.
 func loadFixture(t *testing.T) (payload map[string]any, jwks *Jwks) {
 	t.Helper()
-	rawDossier, err := os.ReadFile("testdata/dossier.json")
+	raw, err := os.ReadFile("testdata/conformance/allow.json")
 	if err != nil {
-		t.Fatalf("read dossier fixture: %v", err)
+		t.Fatalf("read allow vector: %v", err)
 	}
-	decoded, err := canonicaljson.Decode(rawDossier)
+	decoded, err := canonicaljson.Decode(raw)
 	if err != nil {
-		t.Fatalf("decode dossier fixture: %v", err)
+		t.Fatalf("decode allow vector: %v", err)
 	}
-	payload, ok := decoded.(map[string]any)
+	vector, ok := decoded.(map[string]any)
 	if !ok {
-		t.Fatalf("dossier fixture is not an object")
+		t.Fatalf("allow vector is not an object")
 	}
-	rawJwks, err := os.ReadFile("testdata/jwks.json")
-	if err != nil {
-		t.Fatalf("read jwks fixture: %v", err)
+	payload, ok = vector["dossier_payload"].(map[string]any)
+	if !ok {
+		t.Fatalf("allow vector has no dossier_payload")
 	}
 	jwks = &Jwks{}
-	if err := json.Unmarshal(rawJwks, jwks); err != nil {
-		t.Fatalf("decode jwks fixture: %v", err)
+	if err := remarshal(vector["jwks"], jwks); err != nil {
+		t.Fatalf("decode allow vector jwks: %v", err)
 	}
 	return payload, jwks
 }
 
-// TestVerifyFixtureEndToEnd proves the whole chain: canonical bytes match the
-// node-produced expectation, the SHA-256 matches, and the real Ed25519
-// signature verifies via the JWKS.
+// TestVerifyFixtureEndToEnd proves the whole chain on a real dossier: each
+// signed document is canonicalised under its declared profile, its SHA-256
+// matches, and its Ed25519 signature verifies against the JWKS.
 func TestVerifyFixtureEndToEnd(t *testing.T) {
 	payload, jwks := loadFixture(t)
-
-	rawExpected, err := os.ReadFile("testdata/expected.json")
-	if err != nil {
-		t.Fatalf("read expected fixture: %v", err)
-	}
-	var expected struct {
-		CanonicalDocument string `json:"canonical_document"`
-		DocumentSHA256    string `json:"document_sha256"`
-	}
-	if err := json.Unmarshal(rawExpected, &expected); err != nil {
-		t.Fatalf("decode expected fixture: %v", err)
-	}
-
-	document, found := resolveJSONPointer(payload, "/decision")
-	if !found {
-		t.Fatal("fixture missing /decision document")
-	}
-	canonical, err := canonicaljson.Stringify(document)
-	if err != nil {
-		t.Fatalf("canonicalize: %v", err)
-	}
-	if canonical != expected.CanonicalDocument {
-		t.Fatalf("canonical bytes diverge from node:\n node: %s\n go:   %s", expected.CanonicalDocument, canonical)
-	}
-	digest := sha256.Sum256([]byte(canonical))
-	if hex.EncodeToString(digest[:]) != expected.DocumentSHA256 {
-		t.Fatalf("sha256 diverges from node")
-	}
 
 	result := VerifyProofBundle(payload, jwks)
 	if !result.Available {
@@ -76,15 +49,22 @@ func TestVerifyFixtureEndToEnd(t *testing.T) {
 	if !result.Verified {
 		t.Fatalf("fixture must verify; checks: %+v", result.Checks)
 	}
-	if result.ArtifactsChecked != 1 {
-		t.Fatalf("expected 1 artifact checked, got %d", result.ArtifactsChecked)
+	if result.ProofBundleVersion != "2.1" {
+		t.Fatalf("expected a 2.1 bundle, got %q", result.ProofBundleVersion)
+	}
+	want := []string{"/portable_artifact", "/inputs_snapshot", "/linked_data/document", "/execution_binding"}
+	if strings.Join(result.VerifiedArtifactPaths, ",") != strings.Join(want, ",") {
+		t.Fatalf("verified paths: got %v want %v", result.VerifiedArtifactPaths, want)
+	}
+	if result.ArtifactsChecked != len(want) {
+		t.Fatalf("expected %d artifacts checked, got %d", len(want), result.ArtifactsChecked)
 	}
 }
 
 func TestVerifyFailsClosedOnTamperedDocument(t *testing.T) {
 	payload, jwks := loadFixture(t)
-	decision := payload["decision"].(map[string]any)
-	decision["outcome"] = "APPROVE" // attacker flips the verdict
+	artifact := payload["portable_artifact"].(map[string]any)
+	artifact["tampered"] = true // attacker edits the signed document
 
 	result := VerifyProofBundle(payload, jwks)
 	if result.Verified {
@@ -171,7 +151,7 @@ func TestExtractDossierPayloadUnwrapsEnvelopes(t *testing.T) {
 func TestResolveJwksURL(t *testing.T) {
 	payload, _ := loadFixture(t)
 	got := ResolveJwksURL(payload, "https://api.decionis.com/v1/protocol/dossiers/abc")
-	want := "https://api.decionis.com/.well-known/decionis-dossier-jwks.json"
+	want := "https://api.decionis.com/.well-known/decision-dossier-jwks.json"
 	if got != want {
 		t.Fatalf("relative resolution: got %q want %q", got, want)
 	}

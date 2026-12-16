@@ -227,29 +227,39 @@ func TestUnknownFieldsRejected(t *testing.T) {
 	}
 }
 
-func loadDossierFixture(t *testing.T) map[string]any {
+// loadDossierVector reads the dossier conformance corpus's "allow" vector and
+// returns its dossier payload and the key set that verifies it.
+func loadDossierVector(t *testing.T) (map[string]any, *dossier.Jwks) {
 	t.Helper()
-	raw, err := os.ReadFile("../dossier/testdata/dossier.json")
+	raw, err := os.ReadFile("../dossier/testdata/conformance/allow.json")
 	if err != nil {
-		t.Fatalf("read dossier fixture: %v", err)
+		t.Fatalf("read allow vector: %v", err)
 	}
 	decoded, err := canonicaljson.Decode(raw)
 	if err != nil {
-		t.Fatalf("decode dossier fixture: %v", err)
+		t.Fatalf("decode allow vector: %v", err)
 	}
-	return decoded.(map[string]any)
+	vector := decoded.(map[string]any)
+	rawJwks, err := json.Marshal(vector["jwks"])
+	if err != nil {
+		t.Fatalf("encode allow vector jwks: %v", err)
+	}
+	jwks := &dossier.Jwks{}
+	if err := json.Unmarshal(rawJwks, jwks); err != nil {
+		t.Fatalf("decode allow vector jwks: %v", err)
+	}
+	return vector["dossier_payload"].(map[string]any), jwks
+}
+
+func loadDossierFixture(t *testing.T) map[string]any {
+	t.Helper()
+	payload, _ := loadDossierVector(t)
+	return payload
 }
 
 func loadJwksFixture(t *testing.T) *dossier.Jwks {
 	t.Helper()
-	raw, err := os.ReadFile("../dossier/testdata/jwks.json")
-	if err != nil {
-		t.Fatalf("read jwks fixture: %v", err)
-	}
-	jwks := &dossier.Jwks{}
-	if err := json.Unmarshal(raw, jwks); err != nil {
-		t.Fatalf("decode jwks fixture: %v", err)
-	}
+	_, jwks := loadDossierVector(t)
 	return jwks
 }
 

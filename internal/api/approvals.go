@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"strconv"
 )
@@ -11,16 +12,19 @@ import (
 // rendered as the protocol returns them — nothing here re-labels an
 // ESCALATE as a REVIEW, or re-scores anything.
 type PendingApproval struct {
-	EvaluationID   string  `json:"evaluation_id"`
-	DecisionType   string  `json:"decision_type"`
-	Outcome        string  `json:"outcome"`
-	Mode           string  `json:"mode"`
-	PolicyVersion  string  `json:"policy_version"`
-	Amount         *string `json:"amount"`
-	Channel        *string `json:"channel"`
-	DossierID      *string `json:"dossier_id"`
-	CreatedAt      string  `json:"created_at"`
-	OverrideStatus *string `json:"override_status"`
+	EvaluationID  string `json:"evaluation_id"`
+	DecisionType  string `json:"decision_type"`
+	Outcome       string `json:"outcome"`
+	Mode          string `json:"mode"`
+	PolicyVersion string `json:"policy_version"`
+	// Amount is a number on the cases-backed alias (since 2026-12) and a
+	// numeric string on the route it replaced; json.Number reads both and
+	// writes the number back out unchanged.
+	Amount         *json.Number `json:"amount"`
+	Channel        *string      `json:"channel"`
+	DossierID      *string      `json:"dossier_id"`
+	CreatedAt      string       `json:"created_at"`
+	OverrideStatus *string      `json:"override_status"`
 }
 
 type awaitingApprovalResponse struct {
