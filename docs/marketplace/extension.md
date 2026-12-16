@@ -21,6 +21,39 @@ docker extension install decionis/desktop-extension:0.1.0
   (`go run ./cmd/decionis-daemon -listen 127.0.0.1:8787 -data /tmp/decionis-dev`)
   plus `npm run dev` in `extension/ui` (vite proxies `/api`).
 
+## Release candidate checks
+
+CI covers the build, the Go and UI tests, the render smoke test, the image
+smoke tests, Trivy, and two contract gates:
+
+- `internal/api/contract_test.go`: every Decionis call is an operation in
+  the published OpenAPI document. Refresh the vendored list when Decionis
+  publishes new operations:
+  `node scripts/PublishedOperations.mjs <decionis-protocol-public.yaml>`,
+  written to `internal/api/testdata/published-operations.txt` under its
+  header lines.
+- `internal/daemon/uiroutes_test.go`: every daemon route the UI calls is
+  registered.
+
+GitHub runners have no Docker Desktop, so the rest is by hand on the
+release candidate image, before the version tag:
+
+```bash
+docker extension validate -s -i decionis/desktop-extension:<rc>
+docker extension install decionis/desktop-extension:<rc>
+```
+
+Then, in Docker Desktop:
+
+- [ ] A fresh install sets up a workspace and shows the first-run guide.
+- [ ] The policy pack runs in shadow, and its escalations show as practice
+      items.
+- [ ] Enforcement is unavailable until the workspace is claimed.
+- [ ] A dossier opens, verifies, and shows the `npx @decionis/verify`
+      command.
+- [ ] Awaiting review shows deadlines, and Decide in Decionis opens the
+      workspace.
+
 ## Validation status (sweep 2026-08-18)
 
 `docker extension validate` passes metadata, labels, and semver locally. Two
