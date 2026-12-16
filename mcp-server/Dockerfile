@@ -4,8 +4,8 @@
 # rules/security.rules.md Rule 1.3).
 #
 # Base pinned by digest per rules/security.rules.md Rule 1.1
-# (node:24-alpine, digest sweep 2026-08-18).
-ARG NODE_BASE=node:24-alpine@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43
+# (node:24-alpine, digest sweep 2026-12-16).
+ARG NODE_BASE=node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
 FROM ${NODE_BASE} AS build
 WORKDIR /build

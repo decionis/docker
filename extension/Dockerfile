@@ -2,10 +2,10 @@
 # Built from the repo root: docker build -f extension/Dockerfile .
 #
 # Bases pinned by digest per rules/security.rules.md Rule 1.1
-# (digest sweep 2026-08-18).
-ARG NODE_BASE=node:24-alpine@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43
-ARG GO_BASE=golang:1.26-alpine@sha256:3889b425f035be855a72fb4755265311293b6d414521f0a519d819df32222d83
-ARG ALPINE_BASE=alpine:3.22@sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce
+# (digest sweep 2026-12-16).
+ARG NODE_BASE=node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+ARG GO_BASE=golang:1.26-alpine@sha256:d34389256c71ba781b9caf896befc399bc5327885fe91de8d3edf449a6c04b2c
+ARG ALPINE_BASE=alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
 
 # Build stages run on the build platform (no QEMU): the UI output is
 # platform-independent and the Go daemon cross-compiles via TARGETOS/TARGETARCH.
@@ -31,6 +31,13 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
 
 FROM ${ALPINE_BASE}
 ARG IMAGE_VERSION=dev
+# The published base image can trail its own package repository by days, and
+# Trivy fails the build on a HIGH fix that is already released. Upgrading here
+# ships the patched packages without waiting for the next image digest.
+RUN apk upgrade --no-cache
+# Docker Desktop reads an extension's metadata only from com.docker.* labels,
+# a namespace hadolint reserves (DL3048), so the rule is waived here alone.
+# hadolint ignore=DL3048
 LABEL org.opencontainers.image.title="Decionis" \
     org.opencontainers.image.description="Execution authority for AI agents: live Decionis decision evaluations, verdicts, and offline Ed25519 verification of signed Decision Dossiers, inside Docker Desktop." \
     org.opencontainers.image.vendor="Decionis" \

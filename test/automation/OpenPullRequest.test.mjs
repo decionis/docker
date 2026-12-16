@@ -178,6 +178,29 @@ describe("PullRequestBot", () => {
     );
   });
 
+  it("treats a pull request to any base as existing, so stacked branches get no master duplicate", async () => {
+    const { api, bot } = createBot(({ method, path, options }) => {
+      if (path.endsWith("/pulls") && method === "GET") {
+        assert.equal(options.query.base, undefined);
+        assert.equal(options.query.state, "all");
+        return [
+          { html_url: "https://github.com/decionis/docker/pull/40", base: { ref: "release/next" } },
+        ];
+      }
+      throw new Error("Unexpected request: " + method + " " + path);
+    });
+
+    const outcomes = await bot.run("workflow_dispatch", {
+      inputs: { branch: "release/next-step-2" },
+    });
+
+    assert.equal(outcomes[0].reason, "pull-request-exists");
+    assert.equal(
+      api.calls.some(({ method }) => method === "POST"),
+      false,
+    );
+  });
+
   it("fails closed when GitHub returns an incomplete comparison", async () => {
     const { bot } = createBot(({ method, path }) => {
       if (path.endsWith("/pulls") && method === "GET") return [];
