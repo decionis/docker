@@ -18,6 +18,10 @@ import { BackendClient, BackendError, type WorkspaceState } from "../../services
  * refusing real actions, so it is a deliberate click — and the free
  * allowance it draws on is shown next to it rather than discovered when it
  * runs out.
+ *
+ * An unclaimed (provisional) workspace runs in shadow only: Decionis does
+ * not enforce for a workspace nobody owns. The switch stays off and says
+ * so, and claiming the workspace is the way forward.
  */
 export function EnforcementControl(props: {
   backend: BackendClient;
@@ -29,8 +33,9 @@ export function EnforcementControl(props: {
   const [error, setError] = useState<string | null>(null);
 
   const { workspace } = props;
+  const shadowOnly = workspace.provisional && !workspace.enforcement_enabled;
   const limit = workspace.governed_limit;
-  const metered = limit !== null;
+  const metered = limit !== null && !workspace.provisional;
   const used = workspace.governed_used;
 
   const claim = async () => {
@@ -55,9 +60,12 @@ export function EnforcementControl(props: {
     try {
       props.onChanged(await props.backend.setEnforcement(enabled));
     } catch (raw) {
-      if (raw instanceof BackendError && raw.code === "governed_limit_reached") {
+      if (
+        raw instanceof BackendError &&
+        (raw.code === "governed_limit_reached" || raw.code === "claim_required")
+      ) {
         setError(raw.message);
-        // Re-read so the allowance shown matches what the plane just said.
+        // Re-read so the state shown matches what the plane just said.
         props.backend.workspace().then(props.onChanged).catch(() => {});
       } else {
         setError(
@@ -75,7 +83,11 @@ export function EnforcementControl(props: {
         control={
           <Checkbox
             checked={workspace.enforcement_enabled}
-            disabled={busy || (!workspace.enforcement_available && !workspace.enforcement_enabled)}
+            disabled={
+              busy ||
+              shadowOnly ||
+              (!workspace.enforcement_available && !workspace.enforcement_enabled)
+            }
             onChange={(event) => void toggle(event.target.checked)}
           />
         }
@@ -85,7 +97,9 @@ export function EnforcementControl(props: {
             <Typography variant="caption" color="text.secondary">
               {workspace.enforcement_enabled
                 ? "Decionis is gating governed actions in this workspace."
-                : "Shadow mode: decisions are recorded and nothing is gated."}
+                : shadowOnly
+                  ? "Shadow only until you claim this workspace: decisions are recorded and nothing is gated."
+                  : "Shadow mode: decisions are recorded and nothing is gated."}
             </Typography>
           </Box>
         }
@@ -104,7 +118,7 @@ export function EnforcementControl(props: {
         >
           {claiming
             ? "Finish claiming in your browser, then return here."
-            : "This workspace is temporary — it has no owner, keeps the free allowance, and is lost if this extension is removed. Claim it to keep it."}
+            : "This workspace is temporary: it has no owner, runs in shadow only, and is lost if this extension is removed. Claim it to keep it and to turn on enforcement."}
         </Alert>
       )}
 

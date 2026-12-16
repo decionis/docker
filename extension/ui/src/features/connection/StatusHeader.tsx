@@ -1,5 +1,5 @@
-import RefreshIcon from "@mui/icons-material/Refresh";
-import SettingsIcon from "@mui/icons-material/Settings";
+import { Refresh as RefreshIcon } from "@mui/icons-material";
+import { Settings as SettingsIcon } from "@mui/icons-material";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";

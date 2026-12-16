@@ -95,6 +95,10 @@ export interface VerifyResult {
   available: boolean;
   key_id: string | null;
   artifacts_checked: number;
+  /** "2.0" or "2.1"; absent when no usable proof bundle was found. */
+  proof_bundle_version?: string;
+  /** JSON Pointers of the signed documents that verified, in bundle order. */
+  verified_artifact_paths: string[];
   checks: VerifyCheck[];
 }
 
@@ -136,7 +140,8 @@ export interface PendingApproval {
   outcome: string;
   mode: string;
   policy_version: string;
-  amount: string | null;
+  /** A number from the cases-backed route; a numeric string from older daemons. */
+  amount: number | string | null;
   channel: string | null;
   dossier_id: string | null;
   created_at: string;

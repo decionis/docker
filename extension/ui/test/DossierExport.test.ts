@@ -15,6 +15,8 @@ const payload: DossierPayload = {
     available: true,
     key_id: "key-1",
     artifacts_checked: 2,
+    proof_bundle_version: "2.1",
+    verified_artifact_paths: ["/portable_artifact", "/execution_binding"],
     checks: [
       { key: "signature", label: "Signature", verified: true, severity: "pass", detail: "valid" },
     ],

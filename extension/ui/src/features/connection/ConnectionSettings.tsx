@@ -1,4 +1,4 @@
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import { ExpandMore as ExpandMoreIcon } from "@mui/icons-material";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
 import AccordionSummary from "@mui/material/AccordionSummary";
@@ -15,6 +15,7 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useRef, useState } from "react";
 
 import { BackendClient, BackendError, type DaemonStatus } from "../../services/BackendClient";
+import { signInErrorMessage } from "../../services/SignInErrors";
 
 const DEFAULT_API_HOST = "api.decionis.com";
 
@@ -131,7 +132,13 @@ export function ConnectionSettings(props: {
       props.onChanged(next);
       props.onClose();
     } catch (raw) {
-      setError(raw instanceof BackendError ? raw.message : "The Decionis daemon is not reachable.");
+      setError(
+        usingToken
+          ? raw instanceof BackendError
+            ? raw.message
+            : "The Decionis daemon is not reachable."
+          : signInErrorMessage(raw),
+      );
     } finally {
       setBusy(false);
     }
@@ -206,7 +213,7 @@ export function ConnectionSettings(props: {
             disableGutters
           >
             <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-              <Typography variant="body2">Already have a Decionis account? Sign in here</Typography>
+              <Typography variant="body2">Sign in with an email and password instead</Typography>
             </AccordionSummary>
             <AccordionDetails>
               <Stack spacing={2}>

@@ -196,6 +196,10 @@ jobs:
         if: matrix.component == 'extension'
         working-directory: extension/ui
         run: npm run build
+      - name: Render the built extension UI in headless Chrome
+        if: matrix.component == 'extension'
+        working-directory: extension/ui
+        run: npm run smoke
 
       - name: Lint extension Dockerfile
         if: matrix.component == 'extension'

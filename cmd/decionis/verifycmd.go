@@ -110,8 +110,14 @@ func runVerify(args []string) int {
 		if verification.KeyID != nil {
 			fmt.Printf("  key: %s\n", *verification.KeyID)
 		}
+		if verification.ProofBundleVersion != "" {
+			fmt.Printf("  proof bundle: version %s\n", verification.ProofBundleVersion)
+		}
 		for _, check := range verification.Checks {
 			fmt.Printf("  [%s] %s — %s\n", check.Severity, check.Label, check.Detail)
+		}
+		for _, path := range verification.VerifiedArtifactPaths {
+			fmt.Printf("  signed document verified: %s\n", path)
 		}
 		if verification.Verified {
 			fmt.Println("Verified: yes (Ed25519, against the public JWKS)")

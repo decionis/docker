@@ -98,8 +98,9 @@ workspace ID or API key to copy. Every credential is minted server-side
 and held by the extension backend only.
 
 **Shadow by default.** Decionis records decisions and gates nothing until
-you tick **Enforce decisions**. A new workspace includes 25 free governed
-(enforcing) decisions; shadow evaluations are unlimited.
+you tick **Enforce decisions**. The workspace created on first run is
+temporary and runs in shadow only; claim it with your Decionis account to
+keep it and to turn on enforcement. Shadow evaluations are unlimited.
 
 ## The local evaluator (no account required)
 

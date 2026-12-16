@@ -79,3 +79,37 @@ func TestFetchJwksRequiresHTTPS(t *testing.T) {
 		t.Fatal("plain-http JWKS URLs must be rejected")
 	}
 }
+
+// The awaiting-approval route returns amount as a number since it became an
+// alias of the cases API; it used to send the numeric column as a string. Both
+// must decode, or one held decision with an amount empties the whole queue.
+func TestListPendingApprovalsReadsNumericAndStringAmounts(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"org_id":"o","count":3,"awaiting":[` +
+			`{"evaluation_id":"e1","decision_type":"payment.release","outcome":"ESCALATE","mode":"ENFORCEMENT","policy_version":"v1","amount":2500.75,"created_at":"2026-12-16T12:00:00Z"},` +
+			`{"evaluation_id":"e2","decision_type":"payment.release","outcome":"ESCALATE","mode":"ENFORCEMENT","policy_version":"v1","amount":"99.10","created_at":"2026-12-16T12:00:00Z"},` +
+			`{"evaluation_id":"e3","decision_type":"deploy.prod","outcome":"REVIEW","mode":"ENFORCEMENT","policy_version":"v1","amount":null,"created_at":"2026-12-16T12:00:00Z"}]}`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient(Config{BaseURL: server.URL, OrgID: "0b6f8a3e-6f2a-4c3e-9b1d-2f4a5b6c7d8e", APIKey: "sk-test"})
+	if err != nil {
+		t.Fatalf("new client: %v", err)
+	}
+	approvals, err := client.ListPendingApprovals(context.Background(), 50)
+	if err != nil {
+		t.Fatalf("list pending approvals: %v", err)
+	}
+	if len(approvals) != 3 {
+		t.Fatalf("expected 3 approvals, got %d", len(approvals))
+	}
+	if approvals[0].Amount == nil || approvals[0].Amount.String() != "2500.75" {
+		t.Fatalf("numeric amount: got %v", approvals[0].Amount)
+	}
+	if approvals[1].Amount == nil || approvals[1].Amount.String() != "99.10" {
+		t.Fatalf("string amount: got %v", approvals[1].Amount)
+	}
+	if approvals[2].Amount != nil {
+		t.Fatalf("null amount must stay nil, got %v", approvals[2].Amount)
+	}
+}
