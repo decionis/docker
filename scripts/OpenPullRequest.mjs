@@ -395,12 +395,13 @@ export class PullRequestBot {
     return { branch, status: "created", reason, url: pullRequest.html_url };
   }
 
+  // Any pull request from the branch counts, whatever its base: a stacked
+  // branch whose pull request targets the branch below it already has one.
   async findExistingPullRequest(branch) {
     const pulls = await this.api.request("GET", "/repos/" + this.repository + "/pulls", {
       query: {
         state: "all",
         head: this.owner + ":" + branch,
-        base: this.defaultBranch,
         per_page: perPage,
       },
     });
