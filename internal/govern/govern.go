@@ -27,8 +27,10 @@ const (
 	ExitEvaluatorFailure = 4 // evaluator unreachable/failed: fail closed
 )
 
-// DefaultImage is the containerized evaluator this repo ships.
-const DefaultImage = "decionis/mcp"
+// DefaultImage is the containerized evaluator this repo ships, pinned to the
+// version mcp-server/package.json wraps so a governed run never floats on
+// `latest`. TestDefaultImageMatchesTheWrappedPackage keeps the two together.
+const DefaultImage = "decionis/mcp:0.9.0"
 
 // Config selects and configures the evaluator.
 type Config struct {

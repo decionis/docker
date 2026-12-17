@@ -16,7 +16,23 @@ if (!image) {
 }
 
 const fixture = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "DECIONIS_POLICY.md");
-const EXPECTED_TOOLS = ["decionis_evaluate", "decionis_read_policy", "decionis_verdict_help"];
+// The five credential-free evaluator tools, plus the six shield.* tools that
+// @decionis/mcp always advertises. Without a network or a writable home they
+// fail closed (SHIELD_MCP_CONFIGURATION_REQUIRED). The measurement and
+// Presence tools register only with credentials, so they are absent here.
+const EXPECTED_TOOLS = [
+  "decionis_demo",
+  "decionis_evaluate",
+  "decionis_list_policy_packs",
+  "decionis_read_policy",
+  "decionis_verdict_help",
+  "shield.check_spending_authority",
+  "shield.get_decision",
+  "shield.get_permission",
+  "shield.pair",
+  "shield.request_approval",
+  "shield.request_purchase",
+];
 
 const child = spawn(
   "docker",

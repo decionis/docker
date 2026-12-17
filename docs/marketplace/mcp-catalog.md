@@ -33,10 +33,13 @@ Docker's process); verify at that time:
 
 The entry must state:
 
-- tools exactly as the pinned `@decionis/mcp` version registers them
-  (`decionis_read_policy`, `decionis_evaluate`, `decionis_verdict_help` at
-  0.1.2) — the smoke test is the drift gate; re-submit whenever a version
-  bump changes tools or claims (Rule 4.2);
+- tools exactly as the pinned `@decionis/mcp` version registers them (at
+  0.9.0: `decionis_read_policy`, `decionis_evaluate`,
+  `decionis_list_policy_packs`, `decionis_demo`, `decionis_verdict_help`,
+  plus six `shield.*` tools that fail closed without a network) — the smoke
+  test is the drift gate; re-submit whenever a version bump changes tools or
+  claims (Rule 4.2). The 2026-08-18 entry lists the 0.1.2 tools and needs a
+  re-submission once `decionis/mcp:0.9.0` is published;
 - the true auth posture: the local evaluator requires **no credentials**
   (`isSecret` declarations truthful, none expected);
 - capability claims in upstream's frozen vocabulary ("zero network, zero

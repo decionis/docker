@@ -3,7 +3,8 @@
   truth (rules/discovery.rules.md Rule 2.1); paste/push to Hub on every
   release, never edit only in the Hub UI.
 
-  Link sweep 2026-08-18 (publish-day re-sweep, same day):
+  Link sweep 2026-08-18 (publish-day re-sweep, same day; re-sweep on the
+  0.9.0 publish day):
     - https://decionis.com/docs/protocol-mcp -> HTTP 200
     - https://www.npmjs.com/package/@decionis/mcp -> verified via npm registry
       API (`npm view @decionis/mcp`; npmjs.com returns 403 to non-browser
@@ -59,25 +60,39 @@ clients use the same shape — replace the absolute path with your repo's:
 
 ## Tools
 
-| Tool                    | Purpose                                                                                                                |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `decionis_read_policy`  | Path, sha256, and compiled rules (or compile errors) of the repo's `DECIONIS_POLICY.md`.                               |
-| `decionis_evaluate`     | Evaluate a candidate action payload against the policy through the real evaluator; returns the verdict + matched rule. |
-| `decionis_verdict_help` | The verdict vocabulary, rules-block grammar, and how an agent should behave on each verdict.                           |
+The five evaluator tools need no credentials and no network:
+
+| Tool                         | Purpose                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `decionis_read_policy`       | Path, sha256, and compiled rules (or compile errors) of the repo's `DECIONIS_POLICY.md`.                                             |
+| `decionis_evaluate`          | Evaluate a candidate action against the policy, or a named Decionis policy pack, through the real evaluator; returns the verdict and the matched rule. |
+| `decionis_list_policy_packs` | The policy packs the evaluator ships, with each pack's key, decision domain and exact bundle version.                               |
+| `decionis_demo`              | Four canned actions through the real evaluator with a built-in sample policy, one per outcome. No policy file needed.               |
+| `decionis_verdict_help`      | The verdict vocabulary, rules-block grammar, and how an agent should behave on each verdict.                                         |
+
+The package also advertises six `shield.*` tools for Decionis Shield spending
+rules. They need a network and a paired credential, so in this image (no
+network, read-only) every call fails closed with
+`SHIELD_MCP_CONFIGURATION_REQUIRED`. The measurement tools (outcomes,
+adoption, shadow report) register only with `DECIONIS_API_KEY` and
+`DECIONIS_ORG_ID` and call the Decionis API. For either, run the package
+directly with `npx @decionis/mcp` instead of this image.
 
 ## Verdicts and outcomes
 
 From the server's own `decionis_verdict_help`:
 
-> **Verdicts** (a rule's `action`): `allow` (execute), `block` (never
-> execute), `restrain` (hold for human review), `escalate` (require an
-> authorized approver). The protocol reports outcomes as APPROVE / REJECT /
-> REVIEW / ESCALATE; this server also returns the normalized verdict (allow /
-> block / review / escalate). When no rule matches, the platform holds the
-> decision for review (outcome REVIEW).
+> **Verdicts**: `allow` (execute), `block` (never execute), `review` (hold
+> until a person reviews it) and `escalate` (hold until an authorized approver
+> decides). The protocol reports them as APPROVE / REJECT / REVIEW / ESCALATE,
+> and this server also returns the normalized verdict (allow / block / review
+> / escalate). When no rule matches, the platform holds the decision for
+> review (outcome REVIEW).
 
-Agent behavior on each verdict: allow → proceed; block → do not proceed;
-review/escalate → stop and involve a human.
+In a rule, `restrain` is the rules-block keyword that gives `review`; no
+decision is ever reported as restrained. Agent behavior on each verdict:
+allow → proceed; block → do not proceed; review/escalate → stop and involve a
+human.
 
 ## Configuration
 

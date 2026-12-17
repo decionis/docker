@@ -2,6 +2,7 @@ package govern
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -152,5 +153,22 @@ func TestArgvDockerAndCustom(t *testing.T) {
 	}
 	if argv[0] != "npx" || len(env) != 1 || !strings.HasPrefix(env[0], "DECIONIS_POLICY_PATH=") {
 		t.Fatalf("unexpected custom argv/env: %v %v", argv, env)
+	}
+}
+
+func TestDefaultImageMatchesTheWrappedPackage(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "mcp-server", "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Dependencies map[string]string `json:"dependencies"`
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	want := "decionis/mcp:" + manifest.Dependencies["@decionis/mcp"]
+	if DefaultImage != want {
+		t.Fatalf("DefaultImage = %q, but mcp-server wraps %q", DefaultImage, want)
 	}
 }

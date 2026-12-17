@@ -21,8 +21,11 @@ LABEL org.opencontainers.image.title="decionis/mcp" \
       org.opencontainers.image.vendor="Decionis" \
       org.opencontainers.image.version="${IMAGE_VERSION}"
 
-ENV NODE_ENV=production \
-    DECIONIS_POLICY_PATH=/work/DECIONIS_POLICY.md
+# NODE_ENV stays unset: since 0.9.0 the in-process protocol service applies
+# the hosted service's production guard and refuses to evaluate under
+# NODE_ENV=production without DECIONIS_PROTOCOL_INTERNAL_SECRET, which a local,
+# credential-free evaluator has no use for.
+ENV DECIONIS_POLICY_PATH=/work/DECIONIS_POLICY.md
 
 # The runtime is plain `node` — drop npm/corepack/yarn from the final image so
 # their bundled dependencies stop being scan surface (rules/security.rules.md
