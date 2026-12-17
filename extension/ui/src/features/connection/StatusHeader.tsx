@@ -1,3 +1,4 @@
+import { HelpOutline as HelpIcon } from "@mui/icons-material";
 import { Refresh as RefreshIcon } from "@mui/icons-material";
 import { Settings as SettingsIcon } from "@mui/icons-material";
 import Box from "@mui/material/Box";
@@ -10,6 +11,9 @@ import Typography from "@mui/material/Typography";
 
 import type { DaemonStatus } from "../../services/BackendClient";
 import type { ConnectionPhase } from "../../services/ConnectionPhase";
+
+/** The extension's own guide: first run, shadow and enforcement, troubleshooting. */
+export const HELP_URL = "https://github.com/decionis/docker/blob/master/extension/overview.md";
 
 const PHASE_CHIPS: Record<
   Exclude<ConnectionPhase, "connected">,
@@ -24,8 +28,11 @@ const PHASE_CHIPS: Record<
 export function StatusHeader(props: {
   status: DaemonStatus | null;
   phase: ConnectionPhase;
+  /** False when the workspace is connected but its reads are failing. */
+  syncing: boolean;
   onOpenSettings: () => void;
   onRefresh: () => void;
+  onOpenHelp: () => void;
 }) {
   const { status, phase } = props;
 
@@ -42,12 +49,21 @@ export function StatusHeader(props: {
       <Box role="status" aria-live="polite">
         {phase === "connected" ? (
           <Tooltip title={`Workspace ${status?.org_id ?? ""} · ${status?.base_url ?? ""}`}>
-            <Chip color="success" label="Connected" size="small" tabIndex={0} />
+            <Chip
+              color={props.syncing ? "success" : "warning"}
+              label={props.syncing ? "Connected" : "Connected, not syncing"}
+              size="small"
+            />
           </Tooltip>
         ) : (
           <Chip label={PHASE_CHIPS[phase].label} color={PHASE_CHIPS[phase].color} size="small" />
         )}
       </Box>
+      <Tooltip title="Help: first run, shadow and enforcement, troubleshooting">
+        <IconButton onClick={props.onOpenHelp} size="small" aria-label="Help">
+          <HelpIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
       <Tooltip title="Refresh">
         <IconButton onClick={props.onRefresh} size="small" aria-label="Refresh">
           <RefreshIcon fontSize="small" />

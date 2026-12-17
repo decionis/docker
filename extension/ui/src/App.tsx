@@ -9,13 +9,12 @@ import Typography from "@mui/material/Typography";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ConnectionSettings } from "./features/connection/ConnectionSettings";
-import { StatusHeader } from "./features/connection/StatusHeader";
+import { HELP_URL, StatusHeader } from "./features/connection/StatusHeader";
 import { DecisionFeed } from "./features/decisions/DecisionFeed";
 import { SummaryStrip } from "./features/decisions/SummaryStrip";
 import { DossierInspector } from "./features/dossiers/DossierInspector";
 import { EnforcementControl } from "./features/connection/EnforcementControl";
 import { ApprovalsPanel } from "./features/decisions/ApprovalsPanel";
-import { ShadowReadiness } from "./features/decisions/ShadowReadiness";
 import { DemoPolicyPack } from "./features/demo/DemoPolicyPack";
 import { FirstRunGuide } from "./features/onboarding/FirstRunGuide";
 import type { ReportMode } from "./protocol/VerdictLabels";
@@ -31,6 +30,7 @@ import {
 } from "./services/BackendClient";
 import { interpretAutoConnect, type AutoConnectOutcome } from "./services/AutoConnect";
 import { connectionPhase, type SetupState } from "./services/ConnectionPhase";
+import { shortTime } from "./services/TimeWords";
 import {
   dismissUpdateVersion,
   readDismissedVersion,
@@ -53,6 +53,7 @@ export function App() {
   const [inspectedDossierId, setInspectedDossierId] = useState<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
+  const [workspaceFailed, setWorkspaceFailed] = useState(false);
   const [approvals, setApprovals] = useState<PendingApproval[] | null>(null);
   const [approvalsError, setApprovalsError] = useState<string | null>(null);
   const [shadowReport, setShadowReport] = useState<ShadowReportPayload | null>(null);
@@ -73,6 +74,21 @@ export function App() {
     } finally {
       setStatusChecked(true);
     }
+  }, [backend]);
+
+  const loadApprovals = useCallback(() => {
+    backend
+      .approvals()
+      .then((payload) => {
+        setApprovals(payload.approvals ?? []);
+        setApprovalsError(null);
+      })
+      .catch((raw) => {
+        // Never fall back to an empty list: an unreadable queue must not
+        // look like an empty one.
+        setApprovals(null);
+        setApprovalsError(errorWords(raw));
+      });
   }, [backend]);
 
   const refreshDecisions = useCallback(async () => {
@@ -141,35 +157,31 @@ export function App() {
     }
     backend
       .workspace()
-      .then(setWorkspace)
-      .catch(() => setWorkspace(null)); // an older plane simply has nothing to say
-
-    backend
-      .approvals()
-      .then((payload) => {
-        setApprovals(payload.approvals ?? []);
-        setApprovalsError(null);
+      .then((next) => {
+        setWorkspace(next);
+        setWorkspaceFailed(false);
       })
-      .catch((raw) => {
-        // Never fall back to an empty list: an unreadable queue must not
-        // look like an empty one.
-        setApprovals(null);
-        setApprovalsError(
-          errorWords(raw),
-        );
+      .catch(() => {
+        setWorkspace(null);
+        setWorkspaceFailed(true);
       });
-  }, [status?.connected, backend, decisions]);
 
-  // The shadow report changes only when shadow traffic does, so it is read
-  // when the shadow count moves rather than on every poll.
-  const shadowCount =
-    status?.connected && mode === "SHADOW" ? decisions?.response.summary.total_evaluations : undefined;
+    loadApprovals();
+  }, [status?.connected, backend, decisions, loadApprovals]);
+
+  // The shadow report is the evidence for turning enforcement on, so it is
+  // wanted while the workspace is not enforcing, whichever view the feed
+  // shows. It changes only when shadow traffic does, so it is read when the
+  // shadow count moves; in another view the last reading stays.
+  const readinessWanted = Boolean(status?.connected) && workspace?.enforcement_enabled !== true;
+  const shadowCount = mode === "SHADOW" ? decisions?.response.summary.total_evaluations : undefined;
   useEffect(() => {
-    if (shadowCount === undefined || shadowCount === 0) {
+    if (!readinessWanted || shadowCount === 0) {
       setShadowReport(null);
       setShadowReportError(null);
       return;
     }
+    if (shadowCount === undefined) return;
     backend
       .shadowReport()
       .then((report) => {
@@ -180,7 +192,7 @@ export function App() {
         setShadowReport(null);
         setShadowReportError(errorWords(raw));
       });
-  }, [backend, shadowCount]);
+  }, [backend, readinessWanted, shadowCount]);
 
   // Follow the workspace's enforcement state into the report-mode selector
   // only when that state actually flips (or first loads). Keying on the
@@ -223,9 +235,15 @@ export function App() {
   const firstRun =
     connected && mode === "SHADOW" && decisions !== null && decisions.response.reports.length === 0;
 
+  // Reads are failing while the connection itself stands: say so in the
+  // header rather than showing a plain "Connected".
+  const syncing =
+    !(feedError !== null && decisions === null) && approvalsError === null;
+
   const policyPack = connected && (
     <DemoPolicyPack
       backend={backend}
+      expanded={firstRun}
       onCompleted={async () => {
         setMode("SHADOW");
         const [nextWorkspace, nextApprovals, nextDecisions] = await Promise.all([
@@ -249,7 +267,9 @@ export function App() {
         <StatusHeader
           status={status}
           phase={phase}
+          syncing={syncing}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenHelp={() => backend.openExternal(HELP_URL)}
           onRefresh={() => {
             void refreshStatus();
             if (status?.connected) void refreshDecisions();
@@ -339,26 +359,35 @@ export function App() {
         {connected && decisions && feedError && (
           <Alert severity="warning">
             Decisions could not be refreshed
-            {lastUpdated ? `, so this list is from ${lastUpdated.toLocaleTimeString()}` : ""}.{" "}
+            {lastUpdated ? `, so this list is from ${shortTime(lastUpdated)}` : ""}.{" "}
             {feedError}
           </Alert>
         )}
 
-        {connected && workspace && (
-          <EnforcementControl backend={backend} workspace={workspace} onChanged={setWorkspace} />
-        )}
-
-        {connected && (approvals !== null || approvalsError) && (
+        {/* What is waiting on a person leads: it is the only part of the page
+            with a deadline. A workspace with no decisions yet has nothing to
+            wait on, so its queue stays out of the way of the first run. */}
+        {connected && !firstRun && (approvals !== null || approvalsError) && (
           <ApprovalsPanel
             approvals={approvals}
             error={approvalsError}
             onInspect={setInspectedDossierId}
             onOpenExternal={(url) => backend.openExternal(url)}
+            onRetry={loadApprovals}
           />
         )}
 
-        {connected && mode === "SHADOW" && (
-          <ShadowReadiness report={shadowReport} error={shadowReportError} />
+        {connected && (workspace !== null || workspaceFailed) && (
+          <EnforcementControl
+            backend={backend}
+            workspace={workspace}
+            readiness={{
+              // One signal for both: a first run has no readiness to report.
+              report: firstRun ? null : shadowReport,
+              error: firstRun ? null : shadowReportError,
+            }}
+            onChanged={setWorkspace}
+          />
         )}
 
         {firstRun && policyPack}
@@ -406,6 +435,7 @@ export function App() {
         open={settingsOpen}
         backend={backend}
         status={status}
+        provisional={Boolean(workspace?.provisional)}
         onClose={() => setSettingsOpen(false)}
         onChanged={(next) => {
           setStatus(next);

@@ -108,16 +108,22 @@ export function describeOutcome(
   };
 }
 
-const EXECUTION_WORDS: Record<ExecutionAction, string> = {
-  CONTINUE: "Goes ahead",
-  STOP: "Stops",
-  HAND_OFF: "Handed to a person",
-  REVIEW: "Sent for review",
+const EXECUTION_WORDS: Record<ExecutionAction, { plain: string; shadow: string }> = {
+  CONTINUE: { plain: "Goes ahead", shadow: "Would go ahead" },
+  STOP: { plain: "Stops", shadow: "Would stop" },
+  HAND_OFF: { plain: "Handed to a person", shadow: "Would be handed to a person" },
+  REVIEW: { plain: "Sent for review", shadow: "Would be sent for review" },
 };
 
-/** The execution action in plain words; an unknown value is shown as returned. */
-export function presentExecutionAction(action: string): string {
-  return (EXECUTION_WORDS as Record<string, string>)[action] ?? action;
+/**
+ * The execution action in plain words, in the "would" form for a decision
+ * recorded in shadow, where nothing took effect. An unknown value is shown
+ * as returned.
+ */
+export function presentExecutionAction(action: string, mode?: string | null): string {
+  const words = (EXECUTION_WORDS as Record<string, { plain: string; shadow: string }>)[action];
+  if (!words) return action;
+  return mode === "SHADOW" ? words.shadow : words.plain;
 }
 
 const MODE_WORDS: Record<ReportMode, string> = {

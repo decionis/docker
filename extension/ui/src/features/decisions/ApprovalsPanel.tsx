@@ -1,3 +1,4 @@
+import { Schedule as ScheduleIcon } from "@mui/icons-material";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -10,7 +11,15 @@ import { useState } from "react";
 
 import type { PendingApproval } from "../../services/BackendClient";
 import { OutcomeChip } from "../../protocol/OutcomeChip";
-import { POLICY_PACK_CHANNEL, approvalKey, deadlineWords, splitApprovals } from "./ApprovalGroups";
+import { shortTime } from "../../services/TimeWords";
+import {
+  POLICY_PACK_CHANNEL,
+  approvalKey,
+  caseHeadline,
+  caseModeWords,
+  deadlineWords,
+  splitApprovals,
+} from "./ApprovalGroups";
 
 /** An override's status in words; an unknown status is shown as returned. */
 function overrideWords(status: string): string {
@@ -23,10 +32,6 @@ function overrideWords(status: string): string {
   return words[status] ?? `Override ${status.toLowerCase()}`;
 }
 
-function readableTime(value: string): string | null {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value || null : parsed.toLocaleString();
-}
 
 export function inspectApprovalDossier(
   approval: PendingApproval,
@@ -51,13 +56,24 @@ export function ApprovalsPanel(props: {
   error: string | null;
   onInspect: (dossierId: string) => void;
   onOpenExternal: (url: string) => void;
+  onRetry?: () => void;
 }) {
   const [showPractice, setShowPractice] = useState(false);
 
   if (props.error) {
     return (
-      <Alert severity="warning">
-        Pending approvals could not be read, so this list may be incomplete. {props.error}
+      <Alert
+        severity="warning"
+        action={
+          props.onRetry && (
+            <Button size="small" color="inherit" onClick={props.onRetry}>
+              Try again
+            </Button>
+          )
+        }
+      >
+        What is waiting on a person could not be read, so nothing here says the queue is empty.{" "}
+        {props.error}
       </Alert>
     );
   }
@@ -69,7 +85,7 @@ export function ApprovalsPanel(props: {
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: real.length > 0 ? 1 : 0 }}>
         <Typography variant="h6" component="h2">
-          Awaiting review
+          Waiting on a person
         </Typography>
         {real.length > 0 && (
           <Chip size="small" label={real.length} color="warning" aria-label={`${real.length} waiting`} />
@@ -130,7 +146,8 @@ function ApprovalList(props: {
     <Stack spacing={1.75}>
       {props.approvals.map((approval) => {
         const due = deadlineWords(approval);
-        const title = approval.headline || approval.decision_type || "—";
+        const title = caseHeadline(approval) || approval.decision_type || "—";
+        const modeWords = caseModeWords(approval.mode);
         return (
           <Box key={approvalKey(approval)}>
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
@@ -148,8 +165,9 @@ function ApprovalList(props: {
               {due && (
                 <Chip
                   size="small"
-                  variant={due.overdue ? "filled" : "outlined"}
+                  variant="outlined"
                   color={due.overdue ? "error" : "default"}
+                  icon={due.overdue ? <ScheduleIcon /> : undefined}
                   label={due.text}
                 />
               )}
@@ -177,6 +195,7 @@ function ApprovalList(props: {
             )}
             <Typography variant="caption" color="text.secondary">
               {[
+                modeWords,
                 approval.headline && approval.decision_type ? approval.decision_type : null,
                 approval.channel && approval.channel !== POLICY_PACK_CHANNEL
                   ? `from ${approval.channel}`
@@ -184,7 +203,7 @@ function ApprovalList(props: {
                 // A card's headline already states the money.
                 approval.amount && !approval.headline ? `amount ${approval.amount}` : null,
                 approval.policy_version ? `policy ${approval.policy_version}` : null,
-                readableTime(approval.created_at),
+                shortTime(approval.created_at),
               ]
                 .filter(Boolean)
                 .join(" · ")}

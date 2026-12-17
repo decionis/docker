@@ -1,5 +1,6 @@
 import { DockerMuiThemeProvider } from "@docker/docker-mui-theme";
 import CssBaseline from "@mui/material/CssBaseline";
+import GlobalStyles from "@mui/material/GlobalStyles";
 import React from "react";
 import { createRoot } from "react-dom/client";
 
@@ -22,6 +23,16 @@ createRoot(container).render(
   <React.StrictMode>
     <DockerMuiThemeProvider>
       <CssBaseline />
+      {/* A visible keyboard focus ring on every button, link and switch: the
+          theme's text buttons otherwise show focus only as a faint ripple. */}
+      <GlobalStyles
+        styles={(theme) => ({
+          ".MuiButtonBase-root.Mui-focusVisible, a:focus-visible": {
+            outline: `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: 2,
+          },
+        })}
+      />
       <App />
     </DockerMuiThemeProvider>
   </React.StrictMode>,

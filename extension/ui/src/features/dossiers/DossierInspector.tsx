@@ -19,6 +19,7 @@ import { errorWords } from "../../services/ErrorWords";
 import {
   DOSSIER_STATUS_WORDS,
   copyDossierExport,
+  dossierHeadline,
   dossierStatus,
   downloadDossierExport,
   verifyCommand,
@@ -157,7 +158,7 @@ export function DossierInspector(props: {
           <Stack spacing={2}>
             <Alert severity={DOSSIER_STATUS_WORDS[status].tone} icon={false}>
               <Typography variant="subtitle2" component="p">
-                {DOSSIER_STATUS_WORDS[status].label}
+                {dossierHeadline(verification)}
               </Typography>
               <Typography variant="body2">{DOSSIER_STATUS_WORDS[status].detail}</Typography>
               {verification.key_id && (

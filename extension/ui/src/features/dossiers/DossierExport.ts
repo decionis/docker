@@ -65,6 +65,20 @@ export const DOSSIER_STATUS_WORDS: Record<
   },
 };
 
+/**
+ * The banner's headline: the status, and the number of checks that passed
+ * with a warning when the record is otherwise verified, so a warning further
+ * down never sits under an unqualified "Verified".
+ */
+export function dossierHeadline(verification: VerifyResult): string {
+  const status = dossierStatus(verification);
+  const label = DOSSIER_STATUS_WORDS[status].label;
+  if (status !== "verified") return label;
+  const warnings = verification.checks.filter((check) => check.severity === "warn").length;
+  if (warnings === 0) return label;
+  return `${label}, with ${warnings} ${warnings === 1 ? "warning" : "warnings"}`;
+}
+
 export async function copyDossierExport(
   payload: DossierPayload,
   writeText: (json: string) => Promise<void>,

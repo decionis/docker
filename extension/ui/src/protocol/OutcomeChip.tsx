@@ -21,7 +21,12 @@ export function OutcomeChip(props: { outcome: string; mode?: string | null; size
         <Box component="span" sx={{ display: "inline-flex", alignItems: "baseline", gap: 0.75 }}>
           <Box component="span">{described.words}</Box>
           {described.verdict && (
-            <Box component="span" sx={{ fontSize: "0.7em", letterSpacing: "0.04em", opacity: 0.8 }}>
+            // 11 px at full opacity in the secondary text colour: small, but
+            // readable against every chip tone in both themes.
+            <Box
+              component="span"
+              sx={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.04em", color: "text.secondary" }}
+            >
               {described.verdict}
             </Box>
           )}

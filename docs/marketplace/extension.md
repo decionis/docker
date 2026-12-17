@@ -51,8 +51,10 @@ Then, in Docker Desktop:
 - [ ] Enforcement is unavailable until the workspace is claimed.
 - [ ] A dossier opens, verifies, and shows the `npx @decionis/verify`
       command.
-- [ ] Awaiting review shows deadlines, and Decide in Decionis opens the
-      workspace.
+- [ ] Waiting on a person shows deadlines, and Decide in Decionis opens
+      the workspace.
+- [ ] A dossier downloads as JSON from inside Docker Desktop (the anchor
+      and blob URL path is untested outside a browser).
 
 Release order for 0.2.0:
 
@@ -62,7 +64,7 @@ Release order for 0.2.0:
 2. `mcp-v0.9.0` is published, so `decionis/mcp:0.9.0` (the image `govern`
    runs by default) exists before any CLI release that pins it.
 3. The checks above pass on the release candidate; then tag `ext-v0.2.0`.
-4. The listing screenshots are pinned to commit `3a2b2b5f`; the validator
+4. The listing screenshots are pinned to commit `e16931fd`; the validator
    fetches them, so that commit must stay reachable (do not rewrite this
    branch's history).
 

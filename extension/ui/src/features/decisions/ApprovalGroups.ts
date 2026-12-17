@@ -1,4 +1,5 @@
 import type { PendingApproval } from "../../services/BackendClient";
+import { shortTime } from "../../services/TimeWords";
 
 /** The channel every policy-pack proposal carries (internal/daemon/demo.go). */
 export const POLICY_PACK_CHANNEL = "docker_desktop_demo";
@@ -21,14 +22,28 @@ export function splitApprovals(approvals: PendingApproval[]): {
   return { real, practice };
 }
 
-/** A short local time: "16 Dec, 16:00". */
-function shortTime(value: Date): string {
-  return value.toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+/**
+ * A case's headline as Decionis wrote it, except that a shadow case held
+ * nothing: its "Held: …" headline reads "Would be held: …" to match the
+ * "Would wait for a person" chip beside it.
+ */
+export function caseHeadline(approval: Pick<PendingApproval, "headline" | "mode">): string {
+  const headline = approval.headline ?? "";
+  if (approval.mode === "SHADOW" && /^Held:\s*/.test(headline)) {
+    return headline.replace(/^Held:\s*/, "Would be held: ");
+  }
+  return headline;
+}
+
+/**
+ * Where a case came from, in words, from the mode it was decided in. Empty
+ * when the case does not say (a Commerce payment case, for one).
+ */
+export function caseModeWords(mode: string | null | undefined): string | null {
+  if (mode === "SHADOW") return "Shadow: nothing was held";
+  if (mode === "ENFORCEMENT") return "Decided under enforcement: the action waits for a person";
+  if (mode === "PARALLEL") return "Parallel: nothing was held";
+  return null;
 }
 
 /**
@@ -40,11 +55,11 @@ export function deadlineWords(approval: Pick<PendingApproval, "deadline" | "over
   overdue: boolean;
 } | null {
   if (!approval.deadline) return null;
-  const due = new Date(approval.deadline);
-  if (Number.isNaN(due.getTime())) return null;
+  const due = shortTime(approval.deadline);
+  if (due === null) return null;
   return approval.overdue
-    ? { text: `Overdue since ${shortTime(due)}`, overdue: true }
-    : { text: `Due ${shortTime(due)}`, overdue: false };
+    ? { text: `Overdue since ${due}`, overdue: true }
+    : { text: `Due ${due}`, overdue: false };
 }
 
 /** A stable key: the case where there is one, else the evaluation. */

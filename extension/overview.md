@@ -10,7 +10,7 @@
     - https://decionis.com/shadow-mode -> HTTP 200
     - https://decionis.ai/mcp -> HTTP 200
     - https://github.com/decionis/docker -> HTTP 200
-    - screenshot raw URLs below are pinned to commit 3a2b2b5f
+    - screenshot raw URLs below are pinned to commit e16931fd
 -->
 
 # Decionis for Docker Desktop
@@ -18,7 +18,7 @@
 Decide what your AI agents may do before they act, and keep a signed record
 of every decision.
 
-![Cases awaiting review, earliest deadline first, above Decionis's reading of which kinds of action are ready to enforce](https://raw.githubusercontent.com/decionis/docker/3a2b2b5fc78d09941569dee21d0f7319ebc213b2/docs/screenshots/0.2.0-1-review-and-readiness.png)
+![Cases waiting on a person, earliest deadline first, above the Enforcement card with Decionis's reading of which kinds of action are ready to enforce](https://raw.githubusercontent.com/decionis/docker/e16931fd6727030cec94b61f30989f3f9ddcb7e5/docs/screenshots/0.2.0-1-review-and-readiness.png)
 
 An agent with a valid credential can still do something nobody meant it to
 do. Decionis sits between the agent's intent and the action: it checks each
@@ -35,14 +35,15 @@ decision is recorded and nothing is gated.
 - **See every decision in plain words.** Each one says what happens ("Runs",
   "Waits for a person", "Stopped", or "Would …" in shadow), with the wire
   verdict beside it and the policy version and reason in the details.
-- **Watch what is waiting on a person.** Cases awaiting review are listed
-  earliest deadline first, overdue ones marked, each with a link to decide it
-  in Decionis. The people your workspace names make that call; the extension
+- **Watch what is waiting on a person.** Cases are listed earliest deadline
+  first, overdue ones marked, each saying whether it was decided under
+  enforcement or in shadow, with a link to decide it in Decionis. The people your workspace names make that call; the extension
   shows the queue and cannot approve anything.
-- **Know when shadow is ready to enforce.** Decionis reads your recent shadow
-  decisions per kind of action and says which are ready, which need a policy
-  review first, and which need more traffic. Turning enforcement on stays
-  your call.
+- **Know when shadow is ready to enforce.** The Enforcement card puts the
+  switch next to Decionis's reading of your recent shadow decisions, per kind
+  of action: which are ready, which need a policy review first, and which
+  need more traffic. Turning enforcement on stays your call, and the
+  extension names what is not ready before it does.
 - **Check a signed record yourself.** Open any decision's Decision Dossier;
   the extension verifies its Ed25519 signatures on this machine against
   Decionis's published keys, says what each check found, and gives you the
@@ -52,7 +53,7 @@ decision is recorded and nothing is gated.
   changes) in shadow. Nothing is run and nothing is gated; the results land
   in the decision feed.
 
-![The decisions table in shadow: four counts, then each decision with what would happen, the policy version and the reason](https://raw.githubusercontent.com/decionis/docker/3a2b2b5fc78d09941569dee21d0f7319ebc213b2/docs/screenshots/0.2.0-2-decisions.png)
+![The decisions table in shadow: four counts, then each decision with what would happen, the policy version and the reason](https://raw.githubusercontent.com/decionis/docker/e16931fd6727030cec94b61f30989f3f9ddcb7e5/docs/screenshots/0.2.0-2-decisions.png)
 
 ## Install
 
@@ -106,12 +107,13 @@ verdict guessed for it.
 
 In shadow, Decionis decides and records every action and gates nothing, so
 you can see what your policy would do to real traffic before it does
-anything. When the readiness card says a kind of action is ready, tick
-**Enforce decisions**; the extension asks first and names what changes.
+anything. When the Enforcement card says a kind of action is ready, turn on
+**Enforce decisions** in the same card; the extension asks first, names what
+changes, and lists any kind of action Decionis does not read as ready yet.
 Enforcement needs a claimed workspace. Read more about
 [shadow mode](https://decionis.com/shadow-mode).
 
-![A Decision Dossier verified offline: the signing key, each check and the command to verify it without the extension](https://raw.githubusercontent.com/decionis/docker/3a2b2b5fc78d09941569dee21d0f7319ebc213b2/docs/screenshots/0.2.0-3-signed-record.png)
+![A Decision Dossier verified offline: the signing key, each check and the command to verify it without the extension](https://raw.githubusercontent.com/decionis/docker/e16931fd6727030cec94b61f30989f3f9ddcb7e5/docs/screenshots/0.2.0-3-signed-record.png)
 
 ## Security
 
@@ -135,8 +137,12 @@ Enforcement needs a claimed workspace. Read more about
 - **"Not signed" on a record.** The decision carries no signature, so it
   cannot be checked. "Verification failed" means the signature or the
   signed content does not check out.
-- **Enforce decisions cannot be ticked.** The workspace is not claimed yet.
-  Claim it, then turn enforcement on.
+- **No Enforce decisions switch.** The workspace is not claimed yet, so it
+  runs in shadow only. Claim it from the Enforcement card, then turn
+  enforcement on.
+- **"Connected, not syncing".** The workspace is connected but Decionis did
+  not answer the last reads. Each section says what it could not read and
+  offers **Try again**.
 
 ## The local evaluator (no account)
 
