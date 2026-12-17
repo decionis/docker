@@ -20,9 +20,7 @@ Decionis adds an explicit authority boundary between an AI agent's intent and co
 
 When an agent attempts a sensitive action—such as deploying infrastructure, modifying production data, publishing a package, invoking a privileged MCP tool, or performing another governed operation—Decionis evaluates the proposed action against deterministic, versioned policy **before execution**.
 
-The result is an explicit decision:
-
-**PROCEED · HOLD · BLOCK**
+The result is an explicit decision: the action may go ahead, must wait for a person, or must not run. On the wire these are the verdicts `ALLOW`, `ESCALATE` and `BLOCK`.
 
 When policy requires human authority, **Decionis Presence** can request cryptographically verifiable human approval before execution continues.
 
@@ -69,9 +67,9 @@ AI Agent / Automation
 │ deterministic policy │
 └──────────┬───────────┘
            │
-    ┌──────┼──────┐
-    │      │      │
- PROCEED  HOLD   BLOCK
+    ┌──────┼──────────┐
+    │      │          │
+  ALLOW  ESCALATE   BLOCK
     │      │
     │      ▼
     │   PRESENCE
@@ -99,20 +97,23 @@ Agents can request deterministic authorization before consequential tool executi
 
 ### Docker Desktop Extension
 
-A native Docker Desktop experience for observing governed agent activity.
+The Decionis console inside Docker Desktop. It creates a workspace on first run and starts in shadow: every decision is recorded and nothing is gated.
 
-The extension is designed to surface:
+- every decision in plain words ("Runs", "Waits for a person", "Stopped"), with the verdict, policy version and reason
+- cases waiting on a person, earliest deadline first, each a click from deciding it in Decionis
+- which kinds of action are ready to move from shadow to enforcement
+- signed Decision Dossiers, verified on your machine
+- a Docker policy pack that asks your policy about ten fixed actions, in shadow
 
-- live execution-authority decisions
-- PROCEED, HOLD, and BLOCK outcomes
-- policy and reason codes
-- pending Presence approvals
-- policy drift and overrides
-- signed Decision Dossiers
+```bash
+docker extension install decionis/desktop-extension:0.2.0
+```
+
+See the [extension overview](https://github.com/decionis/docker/blob/master/extension/overview.md) for the first run, shadow and enforcement, and troubleshooting. To put your own agent in front of Decionis, use [AgentSafe](https://docs.decionis.com/agentsafe), the open-source runtime for Decionis Control.
 
 ### Presence approval
 
-A `HOLD` decision can require human authority before an agent continues.
+An `ESCALATE` decision can require human authority before an agent continues.
 
 Presence provides action-bound human verification using supported mechanisms such as passkeys and trusted-device approval.
 
@@ -122,7 +123,7 @@ Agent requests production deployment
               ▼
           Decionis
               │
-             HOLD
+           ESCALATE
               │
               ▼
           Presence
@@ -130,7 +131,7 @@ Agent requests production deployment
        Human approval
               │
               ▼
-           PROCEED
+            ALLOW
               │
               ▼
            Execute
@@ -170,7 +171,7 @@ Risk:         HIGH
 Before the operation executes, Decionis evaluates it:
 
 ```text
-Verdict:      HOLD
+Verdict:      ESCALATE
 Policy:       production-infrastructure-v12
 
 Reason:
@@ -184,7 +185,7 @@ After successful verification:
 
 ```text
 Presence:     VERIFIED
-Verdict:      PROCEED
+Verdict:      ALLOW
 
 Dossier:      dos_...
 Evidence:     SIGNED
@@ -220,7 +221,7 @@ Decionis deliberately separates **intent, authority, human approval, and executi
 │ Policy · Context · Risk · Evidence       │
 └────────────────────┬─────────────────────┘
                      │
-               HOLD  │
+           ESCALATE  │
                      ▼
 ┌──────────────────────────────────────────┐
 │             PRESENCE                     │
@@ -302,17 +303,14 @@ Decionis for Docker is intended for consequential agent and automation workflows
 
 ## Project status
 
-This repository contains the Docker integration surface for Decionis.
+This repository contains the Docker integration surface for Decionis:
 
-Components will be released incrementally as the Docker developer experience evolves.
+1. `decionis/mcp`: the Decionis MCP server as an image ([`mcp-server/`](https://github.com/decionis/docker/tree/master/mcp-server))
+2. `decionis/desktop-extension`: the Docker Desktop console ([`extension/`](https://github.com/decionis/docker/tree/master/extension))
+3. `decionis/authority`: an action-aware execution gate for SDKs, middleware and Docker's MCP Gateway ([runbook](https://github.com/decionis/docker/blob/master/docs/marketplace/authority.md))
+4. `ghcr.io/decionis/features/govern`: a Dev Container Feature ([runbook](https://github.com/decionis/docker/blob/master/docs/marketplace/devcontainer-feature.md))
 
-The initial focus is:
-
-1. containerized Decionis MCP execution authority
-2. Docker Desktop visibility into authority decisions
-3. Presence approval for held actions
-4. signed Decision Dossier inspection
-5. Dev Container integration
+Presence approval for held actions happens in Decionis; the extension shows what is waiting and links to it.
 
 ---
 

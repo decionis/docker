@@ -1,117 +1,153 @@
 <!--
-  Docker Hub overview for decionis/desktop-extension — this committed file is
-  the source of truth (rules/discovery.rules.md Rule 2.1); paste/push to Hub
-  on every release, never edit only in the Hub UI. The narrative section was
-  authored by the owner on Hub (2026-08-18) and folded back in here.
+  Docker Hub overview for decionis/desktop-extension. This committed file is
+  the source of truth (rules/discovery.rules.md Rule 2.1): CI pushes it to
+  Hub on every release; never edit only in the Hub UI.
 
-  Link sweep 2026-08-18:
-    - https://decionis.com/docs/protocol-mcp -> HTTP 200
+  Link sweep 2026-12-17:
+    - https://docs.decionis.com/quickstart -> HTTP 200
+    - https://docs.decionis.com/agentsafe -> HTTP 200
+    - https://docs.decionis.com/decision-dossier -> HTTP 200
+    - https://decionis.com/shadow-mode -> HTTP 200
+    - https://decionis.ai/mcp -> HTTP 200
     - https://github.com/decionis/docker -> HTTP 200
-    - https://hub.docker.com/r/decionis/mcp -> verified via Hub API
-      (v2/repositories 200)
-  Link sweep 2026-08-20:
-    - screenshot raw URL below (SHA-pinned, commit dce49dd6) -> HTTP 200
+    - screenshot raw URLs below are pinned to commit 3a2b2b5f
 -->
 
-# Decionis — execution authority for AI agents, inside Docker Desktop
+# Decionis for Docker Desktop
 
-![The Decionis console after ten live policy checks: three proposals APPROVED, three REJECTED, four ESCALATED to a person, with the review queue and governed-decision counters](https://raw.githubusercontent.com/decionis/docker/dce49dd6e12afa9e068e4709812f70466113c41c/docs/screenshots/desktop-extension-0.1.8-policy-pack.png)
+Decide what your AI agents may do before they act, and keep a signed record
+of every decision.
 
-Decionis adds an execution-authority layer to Docker-based AI and automation
-workflows.
+![Cases awaiting review, earliest deadline first, above Decionis's reading of which kinds of action are ready to enforce](https://raw.githubusercontent.com/decionis/docker/3a2b2b5fc78d09941569dee21d0f7319ebc213b2/docs/screenshots/0.2.0-1-review-and-readiness.png)
 
-Before a consequential action proceeds, Decionis evaluates it against
-deterministic policy and returns an explicit outcome such as PROCEED, HOLD,
-or BLOCK.
+An agent with a valid credential can still do something nobody meant it to
+do. Decionis sits between the agent's intent and the action: it checks each
+proposed action against your workspace's published policy, says whether it
+may go ahead, must wait for a person, or must not run, and signs a Decision
+Dossier you can verify yourself, offline.
 
-Use Decionis with containerized AI agents, MCP servers, CI/CD workflows,
-developer tools, and automated services that need clear execution boundaries.
+This extension is the Decionis console inside Docker Desktop. It installs in
+one step, creates a workspace on first run, and starts in shadow: every
+decision is recorded and nothing is gated.
 
-When policy requires human authority, Decionis Presence can request verified
-approval before execution continues.
+## What you can do
 
-Every governed decision can produce a signed Decision Dossier containing the
-policy version, reason codes, evaluation context, evidence hash, and
-cryptographic signature.
+- **See every decision in plain words.** Each one says what happens ("Runs",
+  "Waits for a person", "Stopped", or "Would …" in shadow), with the wire
+  verdict beside it and the policy version and reason in the details.
+- **Watch what is waiting on a person.** Cases awaiting review are listed
+  earliest deadline first, overdue ones marked, each with a link to decide it
+  in Decionis. The people your workspace names make that call; the extension
+  shows the queue and cannot approve anything.
+- **Know when shadow is ready to enforce.** Decionis reads your recent shadow
+  decisions per kind of action and says which are ready, which need a policy
+  review first, and which need more traffic. Turning enforcement on stays
+  your call.
+- **Check a signed record yourself.** Open any decision's Decision Dossier;
+  the extension verifies its Ed25519 signatures on this machine against
+  Decionis's published keys, says what each check found, and gives you the
+  command to verify the downloaded file without the extension.
+- **Try a policy in one click.** The Docker policy pack asks your workspace's
+  policy about ten fixed actions (reads, destructive actions, high-value
+  changes) in shadow. Nothing is run and nothing is gated; the results land
+  in the decision feed.
 
-Typical use cases include:
-
-- AI agent and MCP tool governance
-- production deployment approval
-- infrastructure changes
-- database mutations
-- package publishing
-- CI/CD execution controls
-- privileged developer operations
-- autonomous workflow governance
-
-Decionis does not execute downstream actions. It evaluates whether an action
-is authorized to proceed; the connected agent, tool, or system remains
-responsible for execution.
-
-**Your agents have tools. Decionis provides the authority boundary.**
-
-## What the extension shows
-
-- **Investigable decision evaluations** — search by type, domain, reason,
-  policy, rule, evaluation ID, or dossier ID; combine outcome, execution,
-  policy, and domain/type filters; then open structured decision details.
-  Summary cards include the protocol's policy-mismatch and near-miss counts
-  and rates.
-- **Approval-to-dossier navigation** — decisions awaiting human review link
-  directly to their Decision Dossiers when a dossier ID is available. The
-  approval itself remains in the established Decionis Presence flow.
-- **A runnable Docker policy pack** — ten fixed action proposals (benign
-  reads, destructive actions, high-value changes) evaluated live by the
-  connected workspace's policy, with the exact returned outcome. The daemon
-  owns every proposal; nothing the proposals describe is ever executed. Runs
-  when enforcement is enabled, and each check uses one governed decision.
-- **Signed Decision Dossiers, verified offline** — the extension fetches a
-  decision's dossier and verifies its Ed25519 proof bundle against the
-  published JWKS locally; it also reports whether the dossier carries
-  everything needed to independently reproduce the decision. The complete
-  dossier, verification result, and reproducibility assessment can be copied
-  or downloaded locally as JSON.
-- **Credential custody done right** — the org API key is held by the
-  extension's backend only, never the UI, and the extension mounts no Docker
-  Engine socket, no host paths, and ships no host binaries.
-- **Knows when it's stale** — the extension checks its own public Docker Hub
-  tags listing (anonymously) and shows a dismissible banner when a newer
-  version is published.
+![The decisions table in shadow: four counts, then each decision with what would happen, the policy version and the reason](https://raw.githubusercontent.com/decionis/docker/3a2b2b5fc78d09941569dee21d0f7319ebc213b2/docs/screenshots/0.2.0-2-decisions.png)
 
 ## Install
 
 Until the extension is listed in the Docker Desktop Extensions Marketplace,
-install it directly (Docker Desktop → Settings → Extensions → allow
-non-marketplace extensions):
+allow non-marketplace extensions (Docker Desktop → Settings → Extensions),
+then install it:
 
 ```bash
-docker extension install decionis/desktop-extension:0.1.8
+docker extension install decionis/desktop-extension:0.2.0
 ```
 
-Then open the **Decionis** tab. That is the whole setup: a workspace is
-created for you on first run and the decision feed is live — no account,
-no sign-in, nothing to paste. Already have a Decionis account? Open
-Settings and sign in with your email and password; Decionis finds your
-workspace and issues the extension its own credential, so there is no
-workspace ID or API key to copy. Every credential is minted server-side
-and held by the extension backend only.
+Open the **Decionis** tab. A workspace is created for you and the decision
+feed is live: no account, no sign-in, nothing to paste.
 
-**Shadow by default.** Decionis records decisions and gates nothing until
-you tick **Enforce decisions**. The workspace created on first run is
-temporary and runs in shadow only; claim it with your Decionis account to
-keep it and to turn on enforcement. Shadow evaluations are unlimited.
+## First run
 
-## The local evaluator (no account required)
+1. **Run the policy pack.** Ten decisions appear in the feed, each with a
+   signed record.
+2. **Put your own agent in front of Decionis.** AgentSafe, the open-source
+   runtime for Decionis Control, sits between an agent and the APIs it
+   calls. `npx @decionis/agentsafe test` tries it on your machine first: it
+   sends the same requests directly, in shadow and under enforcement to a
+   synthetic target, and installs nothing. See the
+   [AgentSafe guide](https://docs.decionis.com/agentsafe).
+3. **Claim the workspace** to keep it. The first-run workspace has no owner,
+   runs in shadow only, and is lost if the extension is removed. **Claim
+   workspace** makes it yours in the browser and keeps every decision
+   already recorded.
 
-The zero-credential sibling of this extension is the
-[`decionis/mcp`](https://hub.docker.com/r/decionis/mcp) image: the Decionis
-local MCP evaluator that lets AI coding agents evaluate candidate actions
-against a repository's `DECIONIS_POLICY.md` — zero network, zero credentials,
-nothing recorded.
+Already have a Decionis account? Open **Settings** and choose **Continue in
+browser**. It works for Google, GitHub and single sign-on accounts, and the
+extension gets its own credential: there is no workspace ID or API key to
+copy.
 
-## Support & license
+## What the words mean
 
-- Documentation: https://decionis.com/docs/protocol-mcp
-- Source & issues: https://github.com/decionis/docker
+The extension leads with what happens to the action. The wire verdict sits
+beside it, and the outcome Decionis returned is in the decision details.
+
+| Shown | In shadow | Verdict | Returned outcome |
+| ----- | --------- | ------- | ---------------- |
+| Runs | Would run | `ALLOW` | `APPROVE` |
+| Waits for a person | Would wait for a person | `ESCALATE` | `ESCALATE` |
+| Waits for review | Would wait for review | `ESCALATE` | `REVIEW` |
+| Stopped | Would be stopped | `BLOCK` | `REJECT` |
+
+An outcome this version does not know is shown exactly as returned, with no
+verdict guessed for it.
+
+## Shadow and enforcement
+
+In shadow, Decionis decides and records every action and gates nothing, so
+you can see what your policy would do to real traffic before it does
+anything. When the readiness card says a kind of action is ready, tick
+**Enforce decisions**; the extension asks first and names what changes.
+Enforcement needs a claimed workspace. Read more about
+[shadow mode](https://decionis.com/shadow-mode).
+
+![A Decision Dossier verified offline: the signing key, each check and the command to verify it without the extension](https://raw.githubusercontent.com/decionis/docker/3a2b2b5fc78d09941569dee21d0f7319ebc213b2/docs/screenshots/0.2.0-3-signed-record.png)
+
+## Security
+
+- The workspace credential is held by the extension's backend only, never
+  the UI.
+- The extension mounts no Docker Engine socket and no host paths, and ships
+  no host binaries.
+- Dossier verification runs locally against the published keys. A record
+  that fails is labelled "Verification failed" and should not be relied on.
+- Apart from calls to Decionis, the extension reads only its own public
+  Docker Hub tags, anonymously, to tell you when a newer version is out.
+
+## Troubleshooting
+
+- **"Backend not responding".** The extension's backend did not answer.
+  Choose **Try again**; if that does not help, restart Docker Desktop.
+- **Workspace setup failed.** Choose **Try again**, or **Connect another
+  way** to sign in through the browser or paste an enrollment token.
+- **Email and password rejected.** That route knows only accounts with a
+  Decionis password. Use **Continue in browser** instead.
+- **"Not signed" on a record.** The decision carries no signature, so it
+  cannot be checked. "Verification failed" means the signature or the
+  signed content does not check out.
+- **Enforce decisions cannot be ticked.** The workspace is not claimed yet.
+  Claim it, then turn enforcement on.
+
+## The local evaluator (no account)
+
+The [`decionis/mcp`](https://hub.docker.com/r/decionis/mcp) image is the
+Decionis MCP server for AI coding agents: it evaluates candidate actions
+against a repository's `DECIONIS_POLICY.md` with zero network, zero
+credentials, nothing recorded. See [decionis.ai/mcp](https://decionis.ai/mcp).
+
+## Support and license
+
+- Quickstart: https://docs.decionis.com/quickstart
+- Decision Dossier: https://docs.decionis.com/decision-dossier
+- Source and issues: https://github.com/decionis/docker
 - License: Apache-2.0

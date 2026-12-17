@@ -54,6 +54,18 @@ Then, in Docker Desktop:
 - [ ] Awaiting review shows deadlines, and Decide in Decionis opens the
       workspace.
 
+Release order for 0.2.0:
+
+1. decionis/Decionis#2151 is deployed: provisional workspaces report
+   enforcement as unavailable, and the docker-desktop operations are in
+   the published document.
+2. `mcp-v0.9.0` is published, so `decionis/mcp:0.9.0` (the image `govern`
+   runs by default) exists before any CLI release that pins it.
+3. The checks above pass on the release candidate; then tag `ext-v0.2.0`.
+4. The listing screenshots are pinned to commit `3a2b2b5f`; the validator
+   fetches them, so that commit must stay reachable (do not rewrite this
+   branch's history).
+
 ## Validation status (sweep 2026-08-18)
 
 `docker extension validate` passes metadata, labels, and semver locally. Two
