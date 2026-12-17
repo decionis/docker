@@ -2,7 +2,11 @@
 // plane, hand-written against the published OpenAPI contract
 // (openapi/decionis-api.yaml upstream). It is a temporary bridge until the
 // public Go SDK module is live (build-plan decision 3, 2026-08-18); it calls
-// only published endpoints and never interprets policy.
+// only published endpoints and never interprets policy. contract_test.go
+// checks every call against the published document's operations
+// (testdata/published-operations.txt, refreshed with
+// scripts/PublishedOperations.mjs); the one exception is the deprecated
+// awaiting-approval alias, read only as a 404 fallback.
 package api
 
 import (
