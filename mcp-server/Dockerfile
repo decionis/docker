@@ -4,15 +4,26 @@
 # rules/security.rules.md Rule 1.3).
 #
 # Base pinned by digest per rules/security.rules.md Rule 1.1
-# (node:24-alpine, digest sweep 2026-12-16).
-ARG NODE_BASE=node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+# (Node 24 on Debian stable, digest sweep 2026-12-18).
+ARG NODE_BASE=node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7
 
-FROM ${NODE_BASE} AS build
+FROM ${NODE_BASE} AS base
+# The pinned Node image predates these Debian security updates.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+        libc-bin=2.41-12+deb13u6 \
+        libc6=2.41-12+deb13u6 \
+        libzstd1=1.5.7+dfsg-1+deb13u1 \
+        login.defs=1:4.17.5-0+deb13u1 \
+        passwd=1:4.17.5-0+deb13u1 \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 
-FROM ${NODE_BASE}
+FROM base
 ARG IMAGE_VERSION=dev
 LABEL org.opencontainers.image.title="decionis/mcp" \
       org.opencontainers.image.description="Decionis local MCP evaluator: evaluate a candidate action against the repository's DECIONIS_POLICY.md before anything commits, deploys, or migrates. Zero network, zero credentials, nothing recorded." \
