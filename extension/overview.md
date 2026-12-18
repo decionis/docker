@@ -84,7 +84,7 @@ allow non-marketplace extensions (Docker Desktop → Settings → Extensions),
 then install it:
 
 ```bash
-docker extension install decionis/desktop-extension:0.2.0
+docker extension install decionis/desktop-extension:0.2.1
 ```
 
 Open the **Decionis** tab. A workspace is created for you and the decision

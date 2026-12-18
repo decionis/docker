@@ -68,10 +68,14 @@ Release order for 0.2.0:
    fetches them, so that commit must stay reachable (do not rewrite this
    branch's history).
 
-On December 18, the [Docker Desktop gallery](https://github.com/decionis/docker/blob/master/extension/overview.md#decision-records-in-docker-desktop)
-was updated with decision records, ESCALATE and ALLOW details, and a verified
-signed dossier. The extension image label for the next build pins these four
-captures to `a0eebba4`.
+The December 18 production retry passed the native checks, including downloading
+and independently verifying the signed dossier. The `ext-v0.2.0` tag identifies
+that candidate's source. The companion MCP image scan then blocked publication.
+[Release run](https://github.com/decionis/docker/actions/runs/50214096848)
+
+The 0.2.1 candidate pins four native screenshots to `a0eebba4`. They show
+decision records, ESCALATE and ALLOW details, and the verified signed dossier.
+[View the Docker Desktop gallery](https://github.com/decionis/docker/blob/master/extension/overview.md#decision-records-in-docker-desktop)
 
 ## Validation status (sweep 2026-08-18)
 

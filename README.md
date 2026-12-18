@@ -109,7 +109,7 @@ See the decision feed, the ESCALATE and ALLOW details, and a verified signed
 dossier in the [Docker Desktop screenshot gallery](https://github.com/decionis/docker/blob/master/extension/overview.md#decision-records-in-docker-desktop).
 
 ```bash
-docker extension install decionis/desktop-extension:0.2.0
+docker extension install decionis/desktop-extension:0.2.1
 ```
 
 See the [extension overview](https://github.com/decionis/docker/blob/master/extension/overview.md) for the first run, shadow and enforcement, and troubleshooting. To put your own agent in front of Decionis, use [AgentSafe](https://docs.decionis.com/agentsafe), the open-source runtime for Decionis Control.
