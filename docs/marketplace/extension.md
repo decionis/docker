@@ -68,6 +68,11 @@ Release order for 0.2.0:
    fetches them, so that commit must stay reachable (do not rewrite this
    branch's history).
 
+On December 18, the [Docker Desktop gallery](https://github.com/decionis/docker/blob/master/extension/overview.md#decision-records-in-docker-desktop)
+was updated with decision records, ESCALATE and ALLOW details, and a verified
+signed dossier. The extension image label for the next build pins these four
+captures to `a0eebba4`.
+
 ## Validation status (sweep 2026-08-18)
 
 `docker extension validate` passes metadata, labels, and semver locally. Two
