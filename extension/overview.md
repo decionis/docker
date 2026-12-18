@@ -10,7 +10,8 @@
     - https://decionis.com/shadow-mode -> HTTP 200
     - https://decionis.ai/mcp -> HTTP 200
     - https://github.com/decionis/docker -> HTTP 200
-    - screenshot raw URLs below are pinned to commit e16931fd
+    - the review and readiness capture is pinned to e16931fd
+    - the four decision and dossier captures are pinned to a0eebba4
 -->
 
 # Decionis for Docker Desktop
@@ -53,7 +54,28 @@ decision is recorded and nothing is gated.
   changes) in shadow. Nothing is run and nothing is gated; the results land
   in the decision feed.
 
-![The decisions table in shadow: four counts, then each decision with what would happen, the policy version and the reason](https://raw.githubusercontent.com/decionis/docker/e16931fd6727030cec94b61f30989f3f9ddcb7e5/docs/screenshots/0.2.0-2-decisions.png)
+## Decision records in Docker Desktop
+
+The Docker policy pack recorded ten shadow decisions. Three actions would
+run, four would wait for a person and three would be stopped.
+
+![Decision records in Docker Desktop showing all ten actions, their verdicts and the policy rules that decided them](https://raw.githubusercontent.com/decionis/docker/a0eebba43d96e98eb2bad6af90ca05bf9013c9a0/docs/screenshots/desktop-decision-records.jpg)
+
+**ESCALATE.** Open **Details** on `deployment.promote` to see which rule
+would send the deployment to a person for approval.
+
+![Deployment promotion details showing ESCALATE and the high-value rule in the Docker Desktop starter policy](https://raw.githubusercontent.com/decionis/docker/a0eebba43d96e98eb2bad6af90ca05bf9013c9a0/docs/screenshots/desktop-escalate-details.jpg)
+
+**ALLOW.** The details for `container.list` show that the read-only rule
+would let the agent list containers.
+
+![Container listing details showing ALLOW and the read-only rule in the same policy](https://raw.githubusercontent.com/decionis/docker/a0eebba43d96e98eb2bad6af90ca05bf9013c9a0/docs/screenshots/desktop-allow-details.jpg)
+
+**Signed Decision Dossier.** Open **Record** on the deployment decision to see
+its signature checks. **Download JSON** saves the dossier, and the command in
+the panel verifies the saved file against Decionis's published signing keys.
+
+![Verified signed deployment dossier in Docker Desktop with the signing key, download button and independent verification command](https://raw.githubusercontent.com/decionis/docker/a0eebba43d96e98eb2bad6af90ca05bf9013c9a0/docs/screenshots/desktop-signed-dossier.jpg)
 
 ## Install
 
@@ -112,8 +134,6 @@ anything. When the Enforcement card says a kind of action is ready, turn on
 changes, and lists any kind of action Decionis does not read as ready yet.
 Enforcement needs a claimed workspace. Read more about
 [shadow mode](https://decionis.com/shadow-mode).
-
-![A Decision Dossier verified offline: the signing key, each check and the command to verify it without the extension](https://raw.githubusercontent.com/decionis/docker/e16931fd6727030cec94b61f30989f3f9ddcb7e5/docs/screenshots/0.2.0-3-signed-record.png)
 
 ## Security
 
