@@ -5,7 +5,6 @@
 # (digest sweep 2026-12-16).
 ARG NODE_BASE=node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 ARG GO_BASE=golang:1.26-alpine@sha256:d34389256c71ba781b9caf896befc399bc5327885fe91de8d3edf449a6c04b2c
-ARG ALPINE_BASE=alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
 
 # Build stages run on the build platform (no QEMU): the UI output is
 # platform-independent and the Go daemon cross-compiles via TARGETOS/TARGETARCH.
@@ -29,12 +28,8 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
     -ldflags "-s -w -X github.com/decionis/docker/internal/version.Version=${IMAGE_VERSION}" \
     -o /backend ./cmd/decionis-daemon
 
-FROM ${ALPINE_BASE}
+FROM scratch
 ARG IMAGE_VERSION=dev
-# The published base image can trail its own package repository by days, and
-# Trivy fails the build on a HIGH fix that is already released. Upgrading here
-# ships the patched packages without waiting for the next image digest.
-RUN apk upgrade --no-cache
 # Docker Desktop reads an extension's metadata only from com.docker.* labels,
 # a namespace hadolint reserves (DL3048), so the rule is waived here alone.
 # hadolint ignore=DL3048
@@ -58,6 +53,8 @@ COPY extension/icon.svg /icon.svg
 COPY extension/decionis-logo.png /decionis-logo.png
 COPY extension/compose.yaml /compose.yaml
 COPY --from=ui-build /ui/build /ui
+# The static daemon uses the system trust bundle for its HTTPS connections.
+COPY --from=daemon-build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=daemon-build /backend /backend
 
 # Runs as root inside the extension VM: required today to bind the
