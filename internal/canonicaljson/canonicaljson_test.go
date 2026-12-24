@@ -54,7 +54,7 @@ func TestStringifyRejectsUndeclaredTypes(t *testing.T) {
 }
 
 // TestConformanceCanonicalization runs every case of the Decision Dossier v1
-// canonicalization corpus (decionis/agent-safe-pipeline,
+// canonicalization corpus (decionis/agentsafe,
 // conformance/dossier/canonicalization.json, copied into testdata) under both
 // profiles: the exact canonical bytes and digest, or the refusal code.
 func TestConformanceCanonicalization(t *testing.T) {

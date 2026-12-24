@@ -58,7 +58,7 @@ review. Each generated section is bounded before the pull request is created.
 
 Create an organization-owned GitHub App named **Decionis Bot** with:
 
-- Repository access: only `decionis/agent-safe-pipeline`,
+- Repository access: only `decionis/agentsafe`,
   `decionis/steward`, and `decionis/docker`
 - Actions: read
 - Contents: read

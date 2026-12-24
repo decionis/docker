@@ -1,7 +1,7 @@
 # Decision Dossier v1 conformance vectors
 
 Copied unchanged from `conformance/dossier/vectors/` in
-[decionis/agent-safe-pipeline](https://github.com/decionis/agent-safe-pipeline/tree/master/conformance/dossier)
+[decionis/agentsafe](https://github.com/decionis/agentsafe/tree/master/conformance/dossier)
 at commit `ba3e6c2b`. `../../../canonicaljson/testdata/conformance-canonicalization.json` is that
 directory's `canonicalization.json` at the same commit.
 
