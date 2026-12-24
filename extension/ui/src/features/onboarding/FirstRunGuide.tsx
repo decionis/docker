@@ -7,7 +7,7 @@ import { useState } from "react";
 
 export const AGENTSAFE_TEST_COMMAND = "npx @decionis/agentsafe test";
 export const AGENTSAFE_QUICKSTART_URL =
-  "https://github.com/decionis/agent-safe-pipeline/blob/master/docs/quickstart/README.md";
+  "https://github.com/decionis/agentsafe/blob/master/docs/quickstart/README.md";
 
 /**
  * The empty decision feed, the first time someone opens the extension.

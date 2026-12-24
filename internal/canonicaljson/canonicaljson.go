@@ -21,7 +21,7 @@
 // stores a lone surrogate as its three-byte generalized UTF-8 (WTF-8) form, so
 // the writer can escape it the way JSON.stringify does.
 //
-// The conformance corpus in decionis/agent-safe-pipeline
+// The conformance corpus in decionis/agentsafe
 // (conformance/dossier/canonicalization.json) is the test oracle.
 package canonicaljson
 
