@@ -1,5 +1,6 @@
 # Operations in the published Decionis OpenAPI document (decionis-protocol-public.yaml).
 # Source: decionis/Decionis claude/docker-desktop-release @ 36d4848f1 (PR #2151).
+# Contact capture adds recordDockerDesktopWorkspaceContact from the paired Core API change.
 # Refresh: node scripts/PublishedOperations.mjs <spec> and keep these header lines.
 DELETE /v1/authority/escalations/{escalationId} cancelManagedAuthorityEscalation
 DELETE /v1/automation/webhooks/{subscriptionId} unsubscribeAutomationApprovalHook
@@ -306,6 +307,7 @@ POST /v1/public/account/workspace/tenants/{tenantId}/halt/releases/{releaseId}/c
 POST /v1/public/account/workspace/test-decision runWorkspaceTestDecision
 POST /v1/public/agents/provision provisionAnonymousAgentWorkspace
 POST /v1/public/auth/make/token exchangeMakeAuthorizationCode
+POST /v1/public/connect/docker-desktop/contact recordDockerDesktopWorkspaceContact
 POST /v1/public/connect/docker-desktop/credentials connectDockerDesktopWithCredentials
 POST /v1/public/connect/docker-desktop/provision provisionDockerDesktopWorkspace
 POST /v1/public/gateway/tcp/tickets issueHostedGatewayTcpTicket

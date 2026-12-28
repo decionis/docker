@@ -67,8 +67,11 @@ var (
 // fresh key — or a *WorkspaceClaimedError once that workspace belongs to an
 // account, instead of minting a new workspace per call. An older control
 // plane ignores the field and mints exactly as before.
-func (c *Client) ProvisionWorkspace(ctx context.Context, dockerUsername, installationID string) (*Workspace, error) {
+func (c *Client) ProvisionWorkspace(ctx context.Context, dockerUsername, installationID, contactEmail string) (*Workspace, error) {
 	payload := map[string]string{}
+	if contactEmail != "" {
+		payload["contact_email"] = contactEmail
+	}
 	if trimmed := strings.TrimSpace(dockerUsername); trimmed != "" {
 		payload["docker_username"] = trimmed
 	}
@@ -116,7 +119,11 @@ func (c *Client) postWorkspace(
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 
-	response, err := c.httpClient.Do(request)
+	// The address, installation secret and credentials belong to the selected
+	// control plane. A redirect cannot carry the request body to another host.
+	transport := *c.httpClient
+	transport.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := transport.Do(request)
 	if err != nil {
 		return nil, ErrSignupUnavailable
 	}

@@ -28,6 +28,7 @@ var clientCalls = []struct {
 	{"/v1/connectors/enrollments/exchange", "POST", "/v1/connectors/enrollments/exchange", "exchangeConnectorEnrollment"},
 	{"/v1/public/connect/docker-desktop/provision", "POST", "/v1/public/connect/docker-desktop/provision", "provisionDockerDesktopWorkspace"},
 	{"/v1/public/connect/docker-desktop/credentials", "POST", "/v1/public/connect/docker-desktop/credentials", "connectDockerDesktopWithCredentials"},
+	{"/v1/public/connect/docker-desktop/contact", "POST", "/v1/public/connect/docker-desktop/contact", "recordDockerDesktopWorkspaceContact"},
 	{"/v1/public/connect/docker-desktop/start", "GET", "/v1/public/connect/docker-desktop/start", "startDockerDesktopConnect"},
 	{"/v1/docker-desktop/workspace", "GET", "/v1/docker-desktop/workspace", "getDockerDesktopWorkspace"},
 	{"/v1/docker-desktop/workspace/enforcement", "PUT", "/v1/docker-desktop/workspace/enforcement", "setDockerDesktopWorkspaceEnforcement"},

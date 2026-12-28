@@ -15,8 +15,9 @@ import (
 
 // Connection is the non-secret part of the stored settings.
 type Connection struct {
-	BaseURL string `json:"base_url"`
-	OrgID   string `json:"org_id"`
+	BaseURL                 string `json:"base_url"`
+	OrgID                   string `json:"org_id"`
+	InstallationProvisioned bool   `json:"installation_provisioned,omitempty"`
 }
 
 // Store persists connection state under a single directory.

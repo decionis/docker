@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/decionis/docker/internal/api"
@@ -17,9 +18,55 @@ import (
 // workspace's enforcement state.
 type fakeWorkspace struct {
 	*fakeHosted
-	state        api.WorkspaceState
-	setCalls     int
-	lastSetValue bool
+	state          api.WorkspaceState
+	setCalls       int
+	lastSetValue   bool
+	contactEmail   string
+	contactInstall string
+}
+
+func (f *fakeWorkspace) RecordWorkspaceContact(_ context.Context, installation, email string) error {
+	f.contactInstall, f.contactEmail = installation, email
+	return nil
+}
+
+func TestContactRequiresTheOriginalInstallation(t *testing.T) {
+	provided := false
+	f := &fakeWorkspace{fakeHosted: &fakeHosted{listReports: emptyReports}, state: api.WorkspaceState{Provisional: true, FollowupContactProvided: &provided}}
+	rig := newWorkspaceRig(t, f)
+	rig.do(t, http.MethodPut, "/api/connection", connectBody())
+	const email = "contact@studio.test"
+	const installation = "test-installation-secret"
+	payload := `{"email":" contact@studio.test "}`
+	if err := rig.store.SaveInstallationID(installation); err != nil {
+		t.Fatal(err)
+	}
+	_, state := rig.do(t, http.MethodGet, "/api/workspace", "")
+	if _, exposed := state["followup_contact_provided"]; exposed {
+		t.Fatal("manual connection offered capture")
+	}
+	res, _ := rig.do(t, http.MethodPut, "/api/workspace/contact", payload)
+	if res.StatusCode != http.StatusConflict || f.contactInstall != "" {
+		t.Fatal("manual connection used the installation secret")
+	}
+	if code := rig.daemon.storeWorkspace(context.Background(), api.DefaultBaseURL, &api.Workspace{OrgID: "0b6f8a3e-6f2a-4c3e-9b1d-2f4a5b6c7d8e", RawKey: "test-key", Provisional: true}, true); code != "" {
+		t.Fatal(code)
+	}
+	_, state = rig.do(t, http.MethodGet, "/api/workspace", "")
+	if state["followup_contact_provided"] != false {
+		t.Fatal("automatic connection did not advertise capture")
+	}
+	res, _ = rig.do(t, http.MethodPut, "/api/workspace/contact", `{"email":"invalid"}`)
+	if res.StatusCode != http.StatusBadRequest || f.contactInstall != "" {
+		t.Fatal("invalid address reached the control plane")
+	}
+	res, receipt := rig.do(t, http.MethodPut, "/api/workspace/contact", payload)
+	if res.StatusCode != http.StatusOK || receipt["provided"] != true || len(receipt) != 1 || f.contactEmail != email || f.contactInstall != installation {
+		t.Fatal("contact was not recorded against the original installation")
+	}
+	if strings.Contains(rig.logs.String(), email) || strings.Contains(rig.logs.String(), installation) {
+		t.Fatal("contact data reached the daemon log")
+	}
 }
 
 func (f *fakeWorkspace) GetWorkspaceState(context.Context) (*api.WorkspaceState, error) {

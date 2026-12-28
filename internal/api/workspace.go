@@ -14,17 +14,18 @@ import (
 // this workspace gates actions, how much of the free governed-decision
 // allowance is left, and where to go to lift it.
 type WorkspaceState struct {
-	EnforcementEnabled   bool   `json:"enforcement_enabled"`
-	EnforcementAvailable bool   `json:"enforcement_available"`
-	EnforcementReverted  bool   `json:"enforcement_reverted"`
-	GovernedUsed         int    `json:"governed_used"`
-	GovernedLimit        *int   `json:"governed_limit"`
-	Remaining            *int   `json:"remaining"`
-	WarnAt               int    `json:"warn_at"`
-	Warn                 bool   `json:"warn"`
-	AtCap                bool   `json:"at_cap"`
-	Provisional          bool   `json:"provisional"`
-	SubscribeURL         string `json:"subscribe_url"`
+	EnforcementEnabled      bool   `json:"enforcement_enabled"`
+	EnforcementAvailable    bool   `json:"enforcement_available"`
+	EnforcementReverted     bool   `json:"enforcement_reverted"`
+	GovernedUsed            int    `json:"governed_used"`
+	GovernedLimit           *int   `json:"governed_limit"`
+	Remaining               *int   `json:"remaining"`
+	WarnAt                  int    `json:"warn_at"`
+	Warn                    bool   `json:"warn"`
+	AtCap                   bool   `json:"at_cap"`
+	Provisional             bool   `json:"provisional"`
+	FollowupContactProvided *bool  `json:"followup_contact_provided,omitempty"`
+	SubscribeURL            string `json:"subscribe_url"`
 }
 
 // ErrEnforcementLimitReached is the control plane refusing to enable
@@ -42,6 +43,34 @@ func (c *Client) GetWorkspaceState(ctx context.Context) (*WorkspaceState, error)
 		return nil, err
 	}
 	return &state, nil
+}
+
+// RecordWorkspaceContact submits the address to the original installation's
+// control plane. It neither rotates the key nor returns the contact address.
+func (c *Client) RecordWorkspaceContact(ctx context.Context, installationID, email string) error {
+	payload, err := json.Marshal(map[string]string{
+		"org_id": c.config.OrgID, "installation_id": installationID, "contact_email": email,
+	})
+	if err != nil {
+		return errors.New("decionis api: workspace contact: encoding failed")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.config.BaseURL+"/v1/public/connect/docker-desktop/contact", bytes.NewReader(payload))
+	if err != nil {
+		return errors.New("decionis api: workspace contact: invalid request")
+	}
+	request.Header.Set("Content-Type", "application/json")
+	// A redirect cannot forward either the address or the installation secret.
+	transport := *c.httpClient
+	transport.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := transport.Do(request)
+	if err != nil {
+		return errors.New("decionis api: workspace contact: control plane unreachable")
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		return &StatusError{Op: "workspace contact", StatusCode: response.StatusCode}
+	}
+	return nil
 }
 
 // SetEnforcement turns enforcement on or off for this workspace. Enabling

@@ -24,7 +24,8 @@ type stubPublicAPI struct {
 	credentialCalls     int
 }
 
-func (s *stubPublicAPI) ProvisionWorkspace(_ context.Context, dockerUsername, installationID string) (*api.Workspace, error) {
+func (s *stubPublicAPI) ProvisionWorkspace(_ context.Context, dockerUsername, installationID, contactEmail string) (*api.Workspace, error) {
+	s.seenEmail = contactEmail
 	s.provisionCalls++
 	s.seenUsername = dockerUsername
 	s.seenInstallationIDs = append(s.seenInstallationIDs, installationID)

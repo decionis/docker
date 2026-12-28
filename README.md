@@ -97,7 +97,7 @@ Agents can request deterministic authorization before consequential tool executi
 
 ### Docker Desktop Extension
 
-The Decionis console inside Docker Desktop. It creates a workspace on first run and starts in shadow: every decision is recorded and nothing is gated.
+The Decionis console inside Docker Desktop. Enter a contact email on first run to create a workspace. It starts in shadow and records each decision.
 
 - every decision in plain words ("Runs", "Waits for a person", "Stopped"), with the verdict, policy version and reason
 - cases waiting on a person, earliest deadline first, each a click from deciding it in Decionis
