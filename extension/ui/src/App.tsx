@@ -14,6 +14,7 @@ import { DecisionFeed } from "./features/decisions/DecisionFeed";
 import { SummaryStrip } from "./features/decisions/SummaryStrip";
 import { DossierInspector } from "./features/dossiers/DossierInspector";
 import { EnforcementControl } from "./features/connection/EnforcementControl";
+import { WorkspaceContact } from "./features/onboarding/WorkspaceContact";
 import { ApprovalsPanel } from "./features/decisions/ApprovalsPanel";
 import { DemoPolicyPack } from "./features/demo/DemoPolicyPack";
 import { FirstRunGuide } from "./features/onboarding/FirstRunGuide";
@@ -112,35 +113,27 @@ export function App() {
     void refreshStatus();
   }, [refreshStatus]);
 
-  // First run: create a workspace so the extension is useful immediately —
-  // no account, no sign-in, no fields. Runs once per extension install, only
-  // when the daemon reports it has never been connected; a failure is silent
-  // here and simply leaves the normal connect options in the disconnected
-  // view. The daemon refuses a second mint, so this can never replace a
-  // working connection. The daemon also sends its persisted installation id,
-  // so a repeat run reconnects the workspace this install already minted
-  // (worth a quiet notice) — or learns that workspace belongs to an account
-  // now and offers sign-in instead.
-  const runSetup = useCallback(() => {
+  // New interactive installs submit a contact with the mint. Known installs
+  // reconnect automatically using their original installation ID.
+  const runSetup = useCallback(async (email?: string): Promise<boolean> => {
+    autoSignupTried.current = true;
     setSetup("running");
-    backend
-      .connectAuto()
-      .then((next) => {
-        setStatus(next);
-        setSetup("idle");
-        const outcome = interpretAutoConnect(next);
-        if (outcome.kind !== "fresh") setAutoConnectOutcome(outcome);
-      })
-      .catch(() => {
-        // Said, not swallowed: the person gets a retry and the other ways in.
-        setSetup("failed");
-      });
+    try {
+      const next = await backend.connectAuto(undefined, email);
+      setStatus(next);
+      setSetup("idle");
+      const outcome = interpretAutoConnect(next);
+      if (outcome.kind !== "fresh") setAutoConnectOutcome(outcome);
+      return true;
+    } catch {
+      setSetup("failed");
+      return false;
+    }
   }, [backend]);
 
   useEffect(() => {
-    if (status === null || status.connected || autoSignupTried.current) return;
-    autoSignupTried.current = true;
-    runSetup();
+    if (status === null || status.connected || status.request_creation_contact || autoSignupTried.current) return;
+    void runSetup();
   }, [status, runSetup]);
 
   useEffect(() => {
@@ -303,12 +296,16 @@ export function App() {
           </Alert>
         )}
 
-        {phase === "not_connected" && setup === "failed" && (
+        {status?.request_creation_contact && !status.connected && reachable && (
+          <WorkspaceContact mode="create" baseUrl="https://api.decionis.com" onSave={runSetup} />
+        )}
+
+        {phase === "not_connected" && setup === "failed" && !status?.request_creation_contact && (
           <Alert
             severity="warning"
             action={
               <Stack direction="row" spacing={1}>
-                <Button size="small" color="inherit" onClick={runSetup}>
+                <Button size="small" color="inherit" onClick={() => void runSetup()}>
                   Try again
                 </Button>
                 <Button size="small" color="inherit" onClick={() => setSettingsOpen(true)}>
@@ -375,6 +372,11 @@ export function App() {
             onOpenExternal={(url) => backend.openExternal(url)}
             onRetry={loadApprovals}
           />
+        )}
+
+        {connected && workspace?.provisional && workspace.followup_contact_provided !== undefined && (
+          <WorkspaceContact key={status?.org_id} mode="save" baseUrl={status?.base_url} provided={workspace.followup_contact_provided}
+            onSave={async (email) => (await backend.saveWorkspaceContact(email)).provided} />
         )}
 
         {connected && (workspace !== null || workspaceFailed) && (

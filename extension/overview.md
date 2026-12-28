@@ -87,8 +87,8 @@ then install it:
 docker extension install decionis/desktop-extension:0.2.1
 ```
 
-Open the **Decionis** tab. A workspace is created for you and the decision
-feed is live: no account, no sign-in, nothing to paste.
+Open the **Decionis** tab, enter the email where the team can follow up, and
+select **Create workspace**. Returning installations reconnect to their workspace.
 
 ## First run
 

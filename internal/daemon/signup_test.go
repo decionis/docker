@@ -44,6 +44,23 @@ func stubAccountConnect(t *testing.T, workspace *api.Workspace, err error) *stub
 	return usePublicStub(t, &stubPublicAPI{workspace: workspace, workspaceErr: err})
 }
 
+func TestFirstInteractiveInstallCollectsContactOnTheMint(t *testing.T) {
+	d := signupDaemon(t)
+	stub := stubProvision(t, &api.Workspace{OrgID: "11111111-1111-4111-8111-111111111111", RawKey: "dcn_live_x", Provisional: true}, nil)
+	rec := httptest.NewRecorder()
+	d.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/status", nil))
+	if !strings.Contains(rec.Body.String(), `"request_creation_contact":true`) {
+		t.Fatal("new install did not request a contact")
+	}
+	if postJSON(d, "/api/connect/auto", `{"contact_email":"invalid"}`).Code != http.StatusBadRequest || stub.provisionCalls != 0 {
+		t.Fatal("invalid contact created a workspace")
+	}
+	rec = postJSON(d, "/api/connect/auto", `{"contact_email":" owner@studio.test "}`)
+	if rec.Code != http.StatusOK || stub.seenEmail != "owner@studio.test" || strings.Contains(rec.Body.String(), stub.seenEmail) {
+		t.Fatal("interactive mint did not keep its contact private")
+	}
+}
+
 func TestAutoConnectMintsAWorkspaceWithNoInput(t *testing.T) {
 	d := signupDaemon(t)
 	stub := stubProvision(t, &api.Workspace{

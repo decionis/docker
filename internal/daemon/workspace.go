@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"net/mail"
+	"strings"
 
 	"github.com/decionis/docker/internal/api"
 )
@@ -41,7 +44,68 @@ func (d *Daemon) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 			"The control plane could not be reached.")
 		return
 	}
+	d.mu.Lock()
+	bound := d.connection.InstallationProvisioned
+	d.mu.Unlock()
+	if !bound && state != nil {
+		copy := *state
+		copy.FollowupContactProvided = nil
+		state = &copy
+	}
 	writeJSON(w, http.StatusOK, shadowOnlyUntilClaimed(state))
+}
+
+// handleWorkspaceContact uses the installation secret only with the connection
+// originally established by automatic signup. The UI receives a receipt only.
+func (d *Daemon) handleWorkspaceContact(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Email string `json:"email"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil || decoder.Decode(&struct{}{}) != io.EOF {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Enter an email address.")
+		return
+	}
+	email := strings.TrimSpace(request.Email)
+	if !validContactEmail(email) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Enter an email address.")
+		return
+	}
+	d.mu.Lock()
+	client, ok := d.client.(interface {
+		RecordWorkspaceContact(context.Context, string, string) error
+	})
+	bound := d.connection.InstallationProvisioned
+	d.mu.Unlock()
+	if !ok || !bound {
+		writeError(w, http.StatusConflict, "installation_unavailable", "Contact details can be saved from the installation that created the workspace.")
+		return
+	}
+	installationID, err := d.store.LoadInstallationID()
+	if err != nil || installationID == "" {
+		writeError(w, http.StatusConflict, "installation_unavailable", "This installation could not be identified.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), upstreamTimeout)
+	defer cancel()
+	if err := client.RecordWorkspaceContact(ctx, installationID, email); err != nil {
+		var status *api.StatusError
+		if errors.As(err, &status) && status.StatusCode == http.StatusBadRequest {
+			writeError(w, http.StatusBadRequest, "invalid_request", "Enter an email address.")
+		} else if errors.As(err, &status) && status.StatusCode == http.StatusNotFound {
+			writeError(w, http.StatusConflict, "installation_unavailable", "Contact details are unavailable for this workspace.")
+		} else {
+			writeError(w, http.StatusBadGateway, "upstream_unreachable", "Could not save the contact email. Try again.")
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"provided": true})
+}
+
+func validContactEmail(email string) bool {
+	address, err := mail.ParseAddress(email)
+	return err == nil && address.Address == email && len(email) <= 254
 }
 
 // shadowOnlyUntilClaimed reports an unclaimed (provisional) workspace as it

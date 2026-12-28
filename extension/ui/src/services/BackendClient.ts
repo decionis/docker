@@ -10,6 +10,7 @@
 import { createDockerDesktopClient } from "@docker/extension-api-client";
 
 export interface DaemonStatus {
+  request_creation_contact?: boolean;
   daemon_version: string;
   connected: boolean;
   base_url?: string;
@@ -121,6 +122,7 @@ export interface ConnectStart {
 }
 
 export interface WorkspaceState {
+  followup_contact_provided?: boolean;
   enforcement_enabled: boolean;
   enforcement_available: boolean;
   enforcement_reverted: boolean;
@@ -330,8 +332,11 @@ export class BackendClient {
    * back in its existing workspace (`reused`) or is told that workspace now
    * belongs to an account (`claimed`) instead of minting a new one.
    */
-  connectAuto(baseUrl?: string): Promise<AutoConnectStatus> {
-    const body = baseUrl && baseUrl.trim() ? { base_url: baseUrl.trim() } : {};
+  connectAuto(baseUrl?: string, contactEmail?: string): Promise<AutoConnectStatus> {
+    const body = {
+      ...(baseUrl?.trim() ? { base_url: baseUrl.trim() } : {}),
+      ...(contactEmail ? { contact_email: contactEmail } : {}),
+    };
     return this.transport.request("POST", "/api/connect/auto", body) as Promise<AutoConnectStatus>;
   }
 
@@ -355,6 +360,10 @@ export class BackendClient {
   /** Enforcement state and the free governed-decision allowance. */
   workspace(): Promise<WorkspaceState> {
     return this.transport.request("GET", "/api/workspace") as Promise<WorkspaceState>;
+  }
+
+  saveWorkspaceContact(email: string): Promise<{ provided: boolean }> {
+    return this.transport.request("PUT", "/api/workspace/contact", { email }) as Promise<{ provided: boolean }>;
   }
 
   /** Entries awaiting a person's review. */

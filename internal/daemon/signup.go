@@ -21,7 +21,7 @@ import (
 // validated base URL, so a raw caller-supplied string never reaches
 // request construction.
 type publicAPI interface {
-	ProvisionWorkspace(ctx context.Context, dockerUsername, installationID string) (*api.Workspace, error)
+	ProvisionWorkspace(ctx context.Context, dockerUsername, installationID, contactEmail string) (*api.Workspace, error)
 	ConnectWithAccount(ctx context.Context, email, password string) (*api.Workspace, error)
 	ExchangeEnrollment(ctx context.Context, enrollmentToken string) (*api.EnrollmentExchange, error)
 }
@@ -33,6 +33,7 @@ var newPublicClient = func(baseURL string) (publicAPI, error) {
 }
 
 type autoConnectRequest struct {
+	ContactEmail   string `json:"contact_email"`
 	BaseURL        string `json:"base_url"`
 	DockerUsername string `json:"docker_username"`
 }
@@ -92,7 +93,12 @@ func (d *Daemon) handleAutoConnect(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), upstreamTimeout)
 	defer cancel()
 
-	workspace, err := client.ProvisionWorkspace(ctx, request.DockerUsername, d.ensureInstallationID())
+	email := strings.TrimSpace(request.ContactEmail)
+	if request.ContactEmail != "" && !validContactEmail(email) {
+		writeError(w, http.StatusBadRequest, "invalid_request", "Enter an email address.")
+		return
+	}
+	workspace, err := client.ProvisionWorkspace(ctx, request.DockerUsername, d.ensureInstallationID(), email)
 	if err != nil {
 		var claimed *api.WorkspaceClaimedError
 		if errors.As(err, &claimed) {
@@ -114,7 +120,7 @@ func (d *Daemon) handleAutoConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if code := d.storeWorkspace(ctx, baseURL, workspace); code != "" {
+	if code := d.storeWorkspace(ctx, baseURL, workspace, true); code != "" {
 		writeError(w, http.StatusInternalServerError, code, "The new workspace could not be stored.")
 		return
 	}
@@ -221,7 +227,7 @@ func (d *Daemon) connectWithCredentials(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	if code := d.storeWorkspace(ctx, baseURL, workspace); code != "" {
+	if code := d.storeWorkspace(ctx, baseURL, workspace, false); code != "" {
 		writeError(w, http.StatusInternalServerError, code, "The minted credentials could not be stored.")
 		return
 	}
@@ -235,8 +241,8 @@ func (d *Daemon) connectWithCredentials(w http.ResponseWriter, r *http.Request, 
 
 // storeWorkspace persists a minted workspace and swaps in the live client,
 // then probes for freshness. Returns "" on success or a stable error code.
-func (d *Daemon) storeWorkspace(ctx context.Context, baseURL string, workspace *api.Workspace) string {
-	connection := store.Connection{BaseURL: baseURL, OrgID: workspace.OrgID}
+func (d *Daemon) storeWorkspace(ctx context.Context, baseURL string, workspace *api.Workspace, installationProvisioned bool) string {
+	connection := store.Connection{BaseURL: baseURL, OrgID: workspace.OrgID, InstallationProvisioned: installationProvisioned}
 	if err := d.store.Save(connection, workspace.RawKey); err != nil {
 		d.logger.Error("connection save failed", "detail", "storage error")
 		return "storage_failed"

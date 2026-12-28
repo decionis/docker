@@ -141,6 +141,7 @@ func (d *Daemon) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/connection", d.handleDisconnect)
 	mux.HandleFunc("GET /api/workspace", d.handleWorkspace)
 	mux.HandleFunc("PUT /api/workspace/enforcement", d.handleEnforcement)
+	mux.HandleFunc("PUT /api/workspace/contact", d.handleWorkspaceContact)
 	mux.HandleFunc("POST /api/workspace/claim", d.handleClaimStart)
 	mux.HandleFunc("GET /api/approvals", d.handleApprovals)
 	mux.HandleFunc("GET /api/shadow-report", d.handleShadowReport)
@@ -189,12 +190,13 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 }
 
 type statusPayload struct {
-	DaemonVersion string  `json:"daemon_version"`
-	Connected     bool    `json:"connected"`
-	BaseURL       string  `json:"base_url,omitempty"`
-	OrgID         string  `json:"org_id,omitempty"`
-	LastSync      *string `json:"last_sync"`
-	LastError     *string `json:"last_error"`
+	DaemonVersion          string  `json:"daemon_version"`
+	Connected              bool    `json:"connected"`
+	RequestCreationContact bool    `json:"request_creation_contact,omitempty"`
+	BaseURL                string  `json:"base_url,omitempty"`
+	OrgID                  string  `json:"org_id,omitempty"`
+	LastSync               *string `json:"last_sync"`
+	LastError              *string `json:"last_error"`
 }
 
 func (d *Daemon) statusLocked() statusPayload {
@@ -251,8 +253,13 @@ func (d *Daemon) handleUpdate(w http.ResponseWriter, r *http.Request) {
 
 func (d *Daemon) handleStatus(w http.ResponseWriter, _ *http.Request) {
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	writeJSON(w, http.StatusOK, d.statusLocked())
+	status := d.statusLocked()
+	d.mu.Unlock()
+	if !status.Connected {
+		installationID, err := d.store.LoadInstallationID()
+		status.RequestCreationContact = err != nil || installationID == ""
+	}
+	writeJSON(w, http.StatusOK, status)
 }
 
 type connectRequest struct {

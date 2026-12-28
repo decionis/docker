@@ -25,7 +25,7 @@ func TestProvisionWorkspaceSendsTheInstallationID(t *testing.T) {
 	defer server.Close()
 
 	workspace, err := mustPublicClient(t, server.URL).
-		ProvisionWorkspace(context.Background(), "", "dcn_install_0123456789abcdef0123456789abcdef")
+		ProvisionWorkspace(context.Background(), "", "dcn_install_0123456789abcdef0123456789abcdef", "owner@studio.test")
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -34,6 +34,9 @@ func TestProvisionWorkspaceSendsTheInstallationID(t *testing.T) {
 	}
 	if gotBody["installation_id"] != "dcn_install_0123456789abcdef0123456789abcdef" {
 		t.Fatalf("installation id not forwarded verbatim: %v", gotBody)
+	}
+	if gotBody["contact_email"] != "owner@studio.test" {
+		t.Fatal("contact absent from the mint")
 	}
 	if _, present := gotBody["docker_username"]; present {
 		t.Fatalf("empty username must be omitted: %v", gotBody)
@@ -59,7 +62,7 @@ func TestProvisionWorkspaceParsesAReusedMint(t *testing.T) {
 	defer server.Close()
 
 	workspace, err := mustPublicClient(t, server.URL).
-		ProvisionWorkspace(context.Background(), "", "dcn_install_0123456789abcdef0123456789abcdef")
+		ProvisionWorkspace(context.Background(), "", "dcn_install_0123456789abcdef0123456789abcdef", "")
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -81,7 +84,7 @@ func TestProvisionWorkspaceClaimedIsATypedAnswerNotAMalformedMint(t *testing.T) 
 	defer server.Close()
 
 	_, err := mustPublicClient(t, server.URL).
-		ProvisionWorkspace(context.Background(), "", "dcn_install_0123456789abcdef0123456789abcdef")
+		ProvisionWorkspace(context.Background(), "", "dcn_install_0123456789abcdef0123456789abcdef", "")
 	var claimed *WorkspaceClaimedError
 	if !errors.As(err, &claimed) {
 		t.Fatalf("claimed answer must map to WorkspaceClaimedError, got %v", err)
@@ -100,7 +103,7 @@ func TestProvisionWorkspaceOmitsAnEmptyInstallationID(t *testing.T) {
 	}))
 	defer server.Close()
 
-	if _, err := mustPublicClient(t, server.URL).ProvisionWorkspace(context.Background(), "", "  "); err != nil {
+	if _, err := mustPublicClient(t, server.URL).ProvisionWorkspace(context.Background(), "", "  ", ""); err != nil {
 		t.Fatalf("provision: %v", err)
 	}
 	if _, present := gotBody["installation_id"]; present {
